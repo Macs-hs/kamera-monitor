@@ -18,7 +18,7 @@ button:disabled{opacity:.35}
 .primary{background:var(--red);color:#fff;font-weight:650;font-size:18px;min-height:56px;padding:0 24px;border-radius:14px;width:100%}
 .link{color:var(--mute);text-decoration:underline;text-underline-offset:3px;min-height:48px;padding:0 8px}
 
-#start{min-height:100%;max-width:520px;margin:auto;display:flex;flex-direction:column;justify-content:center;gap:24px;
+#start{min-height:100%;max-width:520px;margin:auto;display:flex;flex-direction:column;justify-content:center;gap:18px;
   padding:max(24px,env(safe-area-inset-top)) 24px max(24px,env(safe-area-inset-bottom))}
 h1{font-size:30px;line-height:1.15;letter-spacing:-.02em}
 ol{padding-left:22px;display:grid;gap:10px;color:var(--mute)}
@@ -33,14 +33,14 @@ canvas{width:100%;height:100%;display:block}
   background:
   linear-gradient(90deg,transparent calc(33.333% - 1px),#fff9 calc(33.333% - 1px),#fff9 33.333%,transparent 33.333%,transparent calc(66.666% - 1px),#fff9 calc(66.666% - 1px),#fff9 66.666%,transparent 66.666%),
   linear-gradient(transparent calc(33.333% - 1px),#fff9 calc(33.333% - 1px),#fff9 33.333%,transparent 33.333%,transparent calc(66.666% - 1px),#fff9 calc(66.666% - 1px),#fff9 66.666%,transparent 66.666%)}
-#hint{position:absolute;left:16px;right:16px;bottom:16px;text-align:center;pointer-events:none}
+#hint{position:absolute;z-index:4;left:16px;right:16px;top:68px;text-align:center;pointer-events:none}
 #hint span{display:inline-block;background:#000c;padding:8px 14px;border-radius:10px}
 #info{display:flex;justify-content:space-between;gap:12px;font-size:14px;color:var(--mute);background:var(--bg);
   padding:max(10px,env(safe-area-inset-top)) 16px 10px;font-variant-numeric:tabular-nums}
 #name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text)}
 #bar{background:var(--bg);display:flex;align-items:center;justify-content:space-around;gap:4px;
   padding:12px 8px max(14px,env(safe-area-inset-bottom))}
-.tool{min-width:62px;min-height:56px;border-radius:12px;font-size:13px;color:var(--mute);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.tool{min-width:50px;flex:0 1 62px;min-height:56px;border-radius:12px;font-size:13px;color:var(--mute);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
 .tool svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .tool[aria-pressed=true]{color:var(--text);background:var(--panel)}
 #shoot{width:72px;height:72px;border-radius:50%;border:4px solid #fff;padding:5px;flex:none}
@@ -66,13 +66,37 @@ dialog input{width:100%;min-height:52px;font:inherit;font-size:18px;color:inheri
 #tList button{min-height:52px;text-align:left;padding:8px 16px;border-radius:12px;background:var(--panel);border:2px solid transparent}
 #tList button[aria-pressed=true]{border-color:#fff}
 .row{display:flex;justify-content:space-between;margin-top:6px}
+/* Tippen aufs Bild blendet alles außer Bild und Tally aus */
+#live.clean #info,#live.clean #bar,#live.clean #exp{display:none}
+#level{position:absolute;inset:0;pointer-events:none;color:#fff;filter:drop-shadow(0 0 2px #000)}
+#level.ok{color:#5dff7a}
+#level i{position:absolute;top:50%;height:3px;margin-top:-1.5px;background:currentColor}
+#fixL{left:18%;width:7%}#fixR{right:18%;width:7%}
+#line{left:27%;width:46%}
+#deg{position:absolute;left:50%;top:calc(50% + 14px);transform:translateX(-50%);font-weight:700;font-size:16px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#zero{position:absolute;z-index:3;right:20px;top:64px;min-height:44px;padding:0 16px;border-radius:12px;background:var(--line);font-size:14px}
+#live.clean #zero{display:none}
+#exp{position:absolute;z-index:3;left:12px;right:12px;bottom:12px;background:#0b0c0de8;padding:10px 12px;display:grid;gap:8px;border-radius:14px}
+.ctl{display:grid;grid-template-columns:62px 52px 1fr 52px;align-items:center;gap:6px}
+.ctl span{font-size:14px;color:var(--mute)}
+.ctl button{height:48px;border-radius:10px;background:var(--line);font-size:24px;line-height:1}
+.ctl select{height:48px;width:100%;min-width:0;font:inherit;font-weight:650;color:inherit;background:var(--panel);border:1.5px solid var(--line);border-radius:10px;text-align:center;text-align-last:center;appearance:none;opacity:1}
+.ctl select:disabled{color:var(--mute);border-color:transparent}
+#expNote{font-size:13px;color:var(--mute)}
 @media (orientation:landscape){
+  #exp{grid-template-columns:repeat(3,1fr);gap:4px 14px}
+  .ctl{grid-template-columns:44px 1fr 44px}.ctl span{grid-column:1/-1;line-height:1}
+  .ctl button,.ctl select{height:44px}
+  #expNote{grid-column:1/-1}
   #live{flex-direction:row}
   #info{position:absolute;z-index:2;top:0;left:0;background:none;text-shadow:0 1px 3px #000;gap:16px}
   #bar{flex-direction:column;padding:8px max(8px,env(safe-area-inset-right)) 8px 8px}
   #view{order:0}#bar{order:1}
-  .tool{min-height:48px}
-  #shoot{width:64px;height:64px}
+  .tool{min-height:44px;flex:0 1 48px;width:58px;gap:2px;font-size:12px}
+  .tool svg{width:22px;height:22px}
+  #shoot{width:58px;height:58px}
+  #hint{top:60px}
+  #tally{min-height:36px;padding:2px 16px 4px;font-size:16px}
 }
 </style>
 </head>
@@ -87,21 +111,26 @@ dialog input{width:100%;min-height:52px;font:inherit;font-size:18px;color:inheri
   <p id="msg" role="alert" hidden></p>
   <button class="primary" id="connect">Verbinden</button>
   <button class="second" id="tOpen">Tally-Licht<small id="tSum">Nicht eingerichtet</small></button>
+  <button class="link" id="demo">Demo ohne Kamera ansehen</button>
   <button class="link" id="diag">Diagnose kopieren</button>
 </main>
 
 <section id="live" hidden>
   <div id="info"><span id="name"></span><span id="fps"></span></div>
   <div id="view">
-    <div id="stage"><canvas id="cv"></canvas><div id="grid" hidden></div></div>
+    <div id="stage"><canvas id="cv"></canvas><div id="grid" hidden></div>
+      <div id="level" hidden><i id="fixL"></i><i id="line"></i><i id="fixR"></i><span id="deg"></span></div></div>
+    <button id="zero" hidden>Waage nullen</button>
+    <div id="exp" hidden></div>
     <button id="tally" hidden></button>
     <div id="hint" role="status" hidden><span></span></div>
   </div>
   <div id="bar">
     <button class="tool" id="bGrid" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 4h18v16H3zM9 4v16M15 4v16M3 9.3h18M3 14.7h18"/></svg>Raster</button>
+    <button class="tool" id="bLevel" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="2" y="8" width="20" height="8" rx="4"/><path d="M9 8v8M15 8v8"/><circle cx="12" cy="12" r="1.2"/></svg>Waage</button>
     <button class="tool" id="bAf"><svg viewBox="0 0 24 24"><path d="M3 8V4h4M17 4h4v4M21 16v4h-4M7 20H3v-4"/><circle cx="12" cy="12" r="2.5"/></svg>Fokus</button>
     <button id="shoot" aria-label="Foto auslösen"></button>
-    <button class="tool" id="bFull"><svg viewBox="0 0 24 24"><path d="M9 4H4v5M15 4h5v5M20 15v5h-5M4 15v5h5"/></svg>Vollbild</button>
+    <button class="tool" id="bExp" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>Werte</button>
     <button class="tool" id="bOff"><svg viewBox="0 0 24 24"><path d="M12 3v8M6.5 6.5a8 8 0 1 0 11 0"/></svg>Trennen</button>
   </div>
 </section>
@@ -139,7 +168,15 @@ const OP = {
   KeepDeviceOn: 0x911D, ReleaseOn: 0x9128, ReleaseOff: 0x9129,
   GetViewFinderData: 0x9153, DoAf: 0x9154, AfCancel: 0x9160
 };
-const PROP = { CaptureDestination: 0xD11C, EvfOutput: 0xD1B0, EvfMode: 0xD1B1 };
+const PROP = { Aperture: 0xD101, Shutter: 0xD102, Iso: 0xD103, CaptureDestination: 0xD11C, EvfOutput: 0xD1B0, EvfMode: 0xD1B1 };
+
+/* Klartext zu Canons Zahlencodes */
+const NAMES = {
+  [PROP.Shutter]: {0:'Auto',4:'Bulb',12:'Bulb',16:'30 s',19:'25 s',20:'20,3 s',21:'20 s',24:'15 s',27:'13 s',28:'10 s',29:'10,3 s',32:'8 s',35:'6,3 s',36:'6 s',37:'5 s',40:'4 s',43:'3,2 s',44:'3 s',45:'2,5 s',48:'2 s',51:'1,6 s',52:'1,5 s',53:'1,3 s',56:'1 s',59:'0,8 s',60:'0,7 s',61:'0,6 s',64:'0,5 s',67:'0,4 s',68:'0,3 s',69:'0,3 s',72:'1/4',75:'1/5',76:'1/6',77:'1/6',80:'1/8',83:'1/10',84:'1/10',85:'1/13',88:'1/15',91:'1/20',92:'1/20',93:'1/25',96:'1/30',99:'1/40',100:'1/45',101:'1/50',104:'1/60',107:'1/80',108:'1/90',109:'1/100',112:'1/125',115:'1/160',116:'1/180',117:'1/200',120:'1/250',123:'1/320',124:'1/350',125:'1/400',128:'1/500',131:'1/640',132:'1/750',133:'1/800',136:'1/1000',139:'1/1250',140:'1/1500',141:'1/1600',144:'1/2000',147:'1/2500',148:'1/3000',149:'1/3200',152:'1/4000',155:'1/5000',156:'1/6000',157:'1/6400',160:'1/8000',168:'1/16000',163:'1/10000',165:'1/12800'},
+  [PROP.Aperture]: {0:'Auto',65535:'Auto',176:'Auto',8:'f/1',11:'f/1,1',12:'f/1,2',13:'f/1,2',16:'f/1,4',19:'f/1,6',20:'f/1,8',21:'f/1,8',24:'f/2',27:'f/2,2',28:'f/2,5',29:'f/2,5',32:'f/2,8',35:'f/3,2',36:'f/3,5',37:'f/3,5',40:'f/4',44:'f/4,5',43:'f/4,5',45:'f/5',48:'f/5,6',51:'f/6,3',52:'f/6,7',53:'f/7,1',56:'f/8',59:'f/9',60:'f/9,5',61:'f/10',64:'f/11',67:'f/13',68:'f/13',69:'f/14',72:'f/16',75:'f/18',76:'f/19',77:'f/20',80:'f/22',83:'f/25',84:'f/27',85:'f/29',88:'f/32',91:'f/36',92:'f/38',93:'f/40',96:'f/45',99:'f/51',100:'f/54',101:'f/57',104:'f/64',107:'f/72',108:'f/76',109:'f/81',112:'f/91'},
+  [PROP.Iso]: {65535:'Auto',40:'6',48:'12',56:'25',64:'50',67:'64',69:'80',72:'100',75:'125',77:'160',80:'200',83:'250',85:'320',88:'400',91:'500',93:'640',96:'800',99:'1000',101:'1250',104:'1600',107:'2000',109:'2500',112:'3200',115:'4000',117:'5000',120:'6400',123:'8000',125:'10000',128:'12800',131:'16000',133:'20000',136:'25600',139:'32000',141:'40000',144:'51200',147:'64000',149:'80000',152:'102400',160:'204800',168:'409600',176:'819200',0:'Auto',1:'Auto'}
+};
+const label = (prop, v) => NAMES[prop][v] ?? 'Code ' + hex(v);
 
 class UserError extends Error {}
 
@@ -321,6 +358,7 @@ class Eos {
     const { rc, data } = await this.ptp.cmd(OP.GetEvent);
     if (rc !== OK || !data) return;
     const v = new DataView(data.buffer, data.byteOffset, data.byteLength);
+    let changed = false;
     for (let o = 0; o + 8 <= data.length;) {
       const len = v.getUint32(o, true), type = v.getUint32(o + 4, true);
       if (len < 8 || o + len > data.length) break;
@@ -330,8 +368,10 @@ class Eos {
         for (let i = 0; i < n; i++) a.push(v.getUint32(o + 20 + i * 4, true));
         this.choices.set(v.getUint32(o + 8, true), a);
       }
+      if ((type === 0xC189 || type === 0xC18A) && len >= 12 && NAMES[v.getUint32(o + 8, true)]) changed = true;
       o += len;
     }
+    if (changed) this.onexposure?.();
   }
 
   /* Liefert ein JPEG oder null, wenn die Kamera noch nicht so weit ist */
@@ -355,6 +395,13 @@ class Eos {
     if (Date.now() - this.lastPing < 10000) return;
     this.lastPing = Date.now();
     if (this.has(OP.KeepDeviceOn)) await this.ptp.cmd(OP.KeepDeviceOn);
+  }
+
+  async expose(prop, value) {
+    let rc;
+    for (let i = 0; i < 10; i++) { rc = await this.set(prop, value); if (rc !== BUSY) break; await sleep(80); }
+    await this.events();
+    if (rc !== OK) throw new UserError(rc === BUSY ? 'Die Kamera ist gerade beschäftigt. Versuch es noch einmal.' : 'Die Kamera nimmt diesen Wert gerade nicht an.');
   }
 
   async focus() {
@@ -396,6 +443,33 @@ class Eos {
       })(), 3000);
     } catch (e) { log('Beenden:', e.message); }
     try { await this.ptp.dev.close(); } catch {}
+  }
+}
+
+/* ---------- Demo: gleiche Oberfläche, erfundenes Bild ---------- */
+class DemoCam {
+  constructor() {
+    this.ptp = { dev: { opened: true } }; this.info = { model: 'Demo' }; this.t0 = performance.now();
+    this.cv = Object.assign(document.createElement('canvas'), { width: 960, height: 640 });
+    const range = (prop, a, b) => Object.keys(NAMES[prop]).map(Number).filter(x => x >= a && x <= b && [0, 3, 5].includes(x & 7));
+    this.props = new Map([[PROP.Shutter, 0x65], [PROP.Aperture, 0x20], [PROP.Iso, 0x60], [PROP.EvfOutput, 2]]);
+    this.choices = new Map([[PROP.Shutter, range(PROP.Shutter, 0x38, 0x98)], [PROP.Aperture, range(PROP.Aperture, 0x20, 0x50)], [PROP.Iso, range(PROP.Iso, 0x48, 0x80)]]);
+  }
+  async connect() {} async events() {} async keepAlive() {} async close() {}
+  async focus() { await sleep(800); } async shoot() { await sleep(400); }
+  async expose(prop, v) { await sleep(60); this.props.set(prop, v); this.onexposure?.(); }
+  async frame() {
+    await sleep(33);
+    const g = this.cv.getContext('2d'), t = (performance.now() - this.t0) / 1000, p = x => this.props.get(x);
+    /* Helligkeit folgt den Werten: 8 Codeschritte sind eine Blendenstufe */
+    const ev = ((p(PROP.Iso) - 0x60) - (p(PROP.Aperture) - 0x20) - (p(PROP.Shutter) - 0x65)) / 8;
+    g.fillStyle = '#5b5348'; g.fillRect(0, 0, 960, 640);
+    g.fillStyle = '#3a342d'; g.fillRect(0, 470, 960, 170);
+    for (const x of [130, 400, 670]) { g.fillStyle = '#c9d6e2'; g.beginPath(); g.arc(x + 80, 190, 80, Math.PI, 0); g.lineTo(x + 160, 400); g.lineTo(x, 400); g.fill(); }
+    g.fillStyle = '#d9a441'; g.beginPath(); g.arc(480 + Math.sin(t) * 260, 400, 46, 0, 7); g.fill(); g.fillRect(480 + Math.sin(t) * 260 - 60, 450, 120, 130);
+    g.fillStyle = ev < 0 ? `rgba(0,0,0,${1 - 2 ** Math.max(ev, -6)})` : `rgba(255,255,255,${1 - 2 ** -ev})`; g.fillRect(0, 0, 960, 640);
+    const b = await new Promise(r => this.cv.toBlob(r, 'image/jpeg', .8));
+    return new Uint8Array(await b.arrayBuffer());
   }
 }
 
@@ -469,6 +543,7 @@ const tally = {
   },
 
   state() {
+    if (cam instanceof DemoCam && !this.base) return [{ cls: 'idle', text: 'Frei' }, { cls: 'preview', text: 'VORSCHAU' }, { cls: 'program', text: 'LIVE' }][Math.floor(Date.now() / 4000) % 3];
     if (!this.base || this.input === null) return null;
     if (!this.online) return { cls: 'off', text: 'Tally getrennt' };
     if (!this.snap.atem.connected) return { cls: 'off', text: 'ATEM getrennt' };
@@ -522,8 +597,9 @@ async function loop(c) {
       const jpeg = await c.frame();
       errors = 0;
       if (jpeg) {
-        draw(jpeg); seen = true;
-        if (waiting) { waiting = false; hint(''); }
+        draw(jpeg);
+        if (waiting) { const first = !seen; waiting = false; hint(first ? 'Tippe aufs Bild für Vollbild ohne Menü' : '', first ? 3500 : 0); }
+        seen = true;
         wait = 0; since = Date.now();
       } else {
         wait = Math.min(wait + 5, 60); await sleep(wait);
@@ -540,6 +616,15 @@ async function loop(c) {
   }
 }
 
+function enter(c) {
+  cam = c; running = true; frames = 0; c.onexposure = showExposure;
+  $('name').textContent = c.info.model; $('fps').textContent = '';
+  $('start').hidden = true; $('live').hidden = false; $('live').classList.remove('clean');
+  fpsTimer = setInterval(() => { $('fps').textContent = frames + ' Bilder/s'; frames = 0; if (c instanceof DemoCam) showTally(); }, 1000);
+  showTally(); showExposure(); layout(); keepAwake(); if (prefs.level) levelOn();
+  loop(c);
+}
+
 async function start() {
   showMsg(''); $('connect').disabled = true; $('connect').textContent = 'Verbinde …';
   let c;
@@ -549,11 +634,7 @@ async function start() {
     log('USB:', dev.productName, hex(dev.vendorId) + ':' + hex(dev.productId));
     c = new Eos(dev);
     await c.connect();
-    cam = c; running = true; frames = 0;
-    $('name').textContent = c.info.model; $('fps').textContent = '';
-    $('start').hidden = true; $('live').hidden = false;
-    fpsTimer = setInterval(() => { $('fps').textContent = frames + ' Bilder/s'; frames = 0; }, 1000);
-    layout(); keepAwake(); loop(c);
+    enter(c);
   } catch (e) {
     log('Verbinden:', e.name, e.message);
     if (c) { if (c.info) await c.close(); else try { await c.ptp.dev.close(); } catch {} }
@@ -566,7 +647,7 @@ async function start() {
 
 async function stop(message) {
   const c = cam; if (!c) return;
-  cam = null; running = false; clearInterval(fpsTimer); hint('');
+  cam = null; running = false; clearInterval(fpsTimer); hint(''); levelOff(); showTally();
   $('live').hidden = true; $('start').hidden = false; showMsg(message);
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   try { await wake?.release(); } catch {}
@@ -584,15 +665,93 @@ async function action(btn, text, done, fn) {
 
 $('connect').onclick = start;
 $('bOff').onclick = () => stop('');
-$('bGrid').onclick = e => { const g = $('grid'); g.hidden = !g.hidden; e.currentTarget.setAttribute('aria-pressed', !g.hidden); };
+
+/* Einstellungen der Anzeige merken */
+const prefs = { grid: false, level: false, zero: 0 };
+try { Object.assign(prefs, JSON.parse(localStorage.getItem('anzeige'))); } catch {}
+const savePrefs = () => { try { localStorage.setItem('anzeige', JSON.stringify(prefs)); } catch {} };
+function showGrid() { $('grid').hidden = !prefs.grid; $('bGrid').setAttribute('aria-pressed', prefs.grid); }
+$('bGrid').onclick = () => { prefs.grid = !prefs.grid; savePrefs(); showGrid(); };
+showGrid();
+
+/* Wasserwaage: misst die Neigung des Handys. Sitzt es schief an der Kamera, gleicht „nullen“ das aus. */
+let roll = null, levelTimer = 0;
+const near = d => d - 90 * Math.round(d / 90);      // Abweichung zur nächsten geraden Lage, egal ob hoch, quer oder kopfüber
+function onMotion(e) {
+  const a = e.accelerationIncludingGravity; if (!a || a.x === null) return;
+  const g = Math.hypot(a.x, a.y, a.z); if (g < 1) return;
+  const flat = Math.hypot(a.x, a.y) / g < .35;      // Handy liegt fast flach: seitliche Neigung nicht messbar
+  const r = near(Math.atan2(a.x, a.y) * 180 / Math.PI);
+  if (roll === null) roll = r; else roll = near(roll + near(r - roll) * .12);
+  const v = near(roll - prefs.zero), ok = !flat && Math.abs(v) < .5;
+  $('level').classList.toggle('ok', ok);
+  $('line').style.transform = `rotate(${flat ? 0 : v.toFixed(2)}deg)`; $('line').style.opacity = flat ? .3 : 1;
+  $('deg').textContent = flat ? 'Handy liegt zu flach' : ok ? 'Gerade' : Math.abs(v).toFixed(1).replace('.', ',') + '°';
+}
+function levelOn() {
+  $('level').hidden = $('zero').hidden = false; $('bLevel').setAttribute('aria-pressed', true); roll = null; $('deg').textContent = '';
+  addEventListener('devicemotion', onMotion);
+  clearTimeout(levelTimer);
+  levelTimer = setTimeout(() => { if (roll === null) { levelOff(); hint('Dieses Gerät liefert keine Neigungsdaten.', 3500); } }, 2000);
+}
+function levelOff() { clearTimeout(levelTimer); removeEventListener('devicemotion', onMotion); $('level').hidden = $('zero').hidden = true; $('bLevel').setAttribute('aria-pressed', false); }
+$('bLevel').onclick = () => { prefs.level = $('level').hidden; savePrefs(); prefs.level ? levelOn() : levelOff(); };
+$('zero').onclick = () => { if (roll === null) return; prefs.zero = roll; savePrefs(); hint('Diese Lage gilt jetzt als gerade', 2000); };
+
+/* Zeit, Blende, ISO */
+const wanted = new Map(); let sending = false;
+const rows = [[PROP.Shutter, 'Zeit'], [PROP.Aperture, 'Blende'], [PROP.Iso, 'ISO']].map(([prop, name]) => {
+  const d = document.createElement('div'); d.className = 'ctl';
+  d.innerHTML = `<span>${name}</span><button aria-label="${name}: vorheriger Wert">−</button><select aria-label="${name}"></select><button aria-label="${name}: nächster Wert">+</button>`;
+  const [minus, plus] = d.querySelectorAll('button'), sel = d.querySelector('select');
+  minus.onclick = () => step(-1); plus.onclick = () => step(1); sel.onchange = () => change(prop, +sel.value);
+  function step(n) { const i = sel.selectedIndex + n; if (i >= 0 && i < sel.options.length) { sel.selectedIndex = i; change(prop, +sel.value); } }
+  $('exp').append(d);
+  return { prop, minus, plus, sel, key: '' };
+});
+const note = document.createElement('p'); note.id = 'expNote'; $('exp').append(note);
+function showExposure() {
+  if (!cam) return;
+  let locked = 0;
+  for (const w of rows) {
+    const now = wanted.get(w.prop) ?? cam.props.get(w.prop), cur = now === undefined ? undefined : now & 0xFFFF;
+    let list = (cam.choices.get(w.prop) || []).map(x => x & 0xFFFF);
+    const free = list.length > 1; if (!free) locked++;
+    if (cur !== undefined && !list.includes(cur)) list = [cur, ...list];
+    const key = list.join();
+    if (key !== w.key) { w.key = key; w.sel.replaceChildren(...list.map(x => new Option(label(w.prop, x), x))); }
+    if (cur !== undefined) w.sel.value = cur; else w.sel.replaceChildren(new Option('–', '')), w.key = '';
+    w.sel.disabled = !free;
+    w.minus.disabled = !free || w.sel.selectedIndex <= 0; w.plus.disabled = !free || w.sel.selectedIndex >= w.sel.options.length - 1;
+  }
+  note.hidden = !locked; note.textContent = 'Gesperrte Werte bestimmt die Kamera selbst. Für alle drei stell das Moduswahlrad auf M.';
+}
+/* Bei schnellem Tippen geht nur der letzte Wert an die Kamera */
+async function change(prop, value) {
+  wanted.set(prop, value); showExposure();
+  if (sending) return; sending = true;
+  while (wanted.size && cam) {
+    const [p, v] = wanted.entries().next().value;
+    try { await cam.expose(p, v); } catch (e) { log('Wert', hex(p), hex(v), e.message); if (running) hint(e instanceof UserError ? e.message : 'Hat nicht geklappt: ' + e.message, 3000); }
+    if (wanted.get(p) === v) wanted.delete(p);
+  }
+  wanted.clear(); sending = false; showExposure();
+}
+$('bExp').onclick = () => { const x = $('exp'); x.hidden = !x.hidden; $('bExp').setAttribute('aria-pressed', !x.hidden); showExposure(); };
+
+/* Tippen aufs Bild: Menü weg und Vollbild, noch einmal: Menü wieder da */
+$('view').onclick = async e => {
+  if (e.target.closest('button,#exp')) return;
+  const clean = $('live').classList.toggle('clean'); hint('');
+  if (clean && !document.fullscreenElement) {
+    try { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); } catch {}
+  }
+};
+$('demo').onclick = () => { showMsg(''); enter(new DemoCam()); };
 $('bAf').onclick = e => action(e.currentTarget, 'Fokussiere …', '', () => cam.focus());
 $('shoot').onclick = e => tally.state()?.cls === 'program'
   ? hint('Auf Sendung: Auslöser gesperrt, ein Foto würde das Bild unterbrechen.', 3000)
   : action(e.currentTarget, 'Löse aus …', 'Ausgelöst', () => cam.shoot());
-$('bFull').onclick = async () => {
-  if (document.fullscreenElement) return document.exitFullscreen();
-  try { await $('live').requestFullscreen({ navigationUI: 'hide' }); await screen.orientation.lock('landscape'); } catch {}
-};
 $('diag').onclick = async e => {
   const b = e.currentTarget;
   try { await navigator.clipboard.writeText([navigator.userAgent, ...logLines].join('\n')); b.textContent = 'Kopiert'; }
