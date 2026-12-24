@@ -67,7 +67,7 @@ dialog input{width:100%;min-height:52px;font:inherit;font-size:18px;color:inheri
 #tList button{min-height:52px;text-align:left;padding:8px 16px;border-radius:12px;background:var(--panel);border:2px solid transparent}
 #tList button[aria-pressed=true]{border-color:#fff}
 .row{display:flex;justify-content:space-between;margin-top:6px}
-/* Tippen aufs Bild blendet alles außer Bild und Tally aus */
+/* Vollbild: alles außer Bild und Tally ausblenden */
 #live.clean #info,#live.clean #bar,#live.clean #exp{display:none}
 #level{position:absolute;inset:0;pointer-events:none;color:#fff;filter:drop-shadow(0 0 2px #000)}
 #level.ok{color:#5dff7a}
@@ -77,6 +77,14 @@ dialog input{width:100%;min-height:52px;font:inherit;font-size:18px;color:inheri
 #deg{position:absolute;left:50%;top:calc(50% + 14px);transform:translateX(-50%);font-weight:700;font-size:16px;font-variant-numeric:tabular-nums;white-space:nowrap}
 #zero{position:absolute;z-index:3;right:20px;top:72px;min-height:44px;padding:0 16px;border-radius:12px;background:var(--line);font-size:14px}
 #live.clean #zero,#live.clean #full{display:none}
+/* Fokusrahmen der Kamera: weiß = erkannt, grün = scharf, blau = wird verfolgt */
+#af{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#af i{position:absolute;border:2px solid #fff;border-radius:4px;box-shadow:0 0 0 1px #0008,inset 0 0 0 1px #0008}
+#af i.ok{border:3px solid #46ff6a}#af i.track{border:3px solid #4db4ff}
+#af b{position:absolute;width:64px;height:64px;margin:-32px 0 0 -32px;border:2px solid #ffd54f;border-radius:50%;animation:tap .8s ease-out forwards}
+@keyframes tap{from{transform:scale(1.5)}60%{transform:scale(1);opacity:1}to{opacity:0}}
+#menu{display:none;position:absolute;z-index:3;right:20px;top:20px;min-height:44px;padding:0 16px;border-radius:12px;background:#0008;color:#fffc;font-size:14px}
+#live.clean #menu{display:block}
 #full{position:absolute;z-index:3;right:20px;top:20px;min-height:44px;padding:0 14px;border-radius:12px;background:#0b0c0de0;border:1.5px solid #fff6;font-size:14px;display:flex;align-items:center;gap:8px}
 #full svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #exp{position:absolute;z-index:3;left:12px;right:12px;bottom:12px;background:#0b0c0de8;padding:10px 12px;display:grid;gap:8px;border-radius:14px}
@@ -127,8 +135,10 @@ dialog input{width:100%;min-height:52px;font:inherit;font-size:18px;color:inheri
   <div id="info"><span id="name"></span><span id="fps"></span></div>
   <div id="view">
     <div id="stage"><canvas id="cv"></canvas><canvas id="peak" hidden></canvas><div id="grid" hidden></div>
+      <div id="af"></div>
       <div id="level" hidden><i id="fixL"></i><i id="line"></i><i id="fixR"></i><span id="deg"></span></div></div>
     <button id="full"><svg viewBox="0 0 24 24"><path d="M9 4H4v5M15 4h5v5M20 15v5h-5M4 15v5h5"/></svg>Vollbild</button>
+    <button id="menu">Menü</button>
     <button id="zero" hidden>Waage nullen</button>
     <div id="exp" hidden></div>
     <button id="tally" hidden></button>
@@ -176,7 +186,7 @@ const OP = {
   GetDeviceInfo: 0x1001, OpenSession: 0x1002, CloseSession: 0x1003,
   SetProp: 0x9110, SetRemoteMode: 0x9114, SetEventMode: 0x9115, GetEvent: 0x9116,
   KeepDeviceOn: 0x911D, ReleaseOn: 0x9128, ReleaseOff: 0x9129,
-  GetViewFinderData: 0x9153, DoAf: 0x9154, AfCancel: 0x9160
+  GetViewFinderData: 0x9153, DoAf: 0x9154, TouchAf: 0x915B, AfCancel: 0x9160
 };
 const PROP = { Aperture: 0xD101, Shutter: 0xD102, Iso: 0xD103, CaptureDestination: 0xD11C, EvfOutput: 0xD1B0, EvfMode: 0xD1B1 };
 
@@ -298,7 +308,7 @@ function parseDeviceInfo(b) {
 
 /* ---------- Canon EOS ---------- */
 class Eos {
-  constructor(dev) { this.ptp = new Ptp(dev); this.props = new Map(); this.choices = new Map(); }
+  constructor(dev) { this.ptp = new Ptp(dev); this.props = new Map(); this.choices = new Map(); this.frames = []; this.space = null; }
   has(op) { return this.info.ops.has(op); }
 
   async connect() {
@@ -391,14 +401,29 @@ class Eos {
     if (rc !== OK) throw new Error('Live-Bild: ' + hex(rc));
     if (!data) return null;
     const v = new DataView(data.buffer, data.byteOffset, data.byteLength);
+    let jpeg = null; const u = p => v.getUint32(p, true), frames = [], seen = [];
     for (let o = 0; o + 8 <= data.length;) {
       let len = v.getUint32(o, true); const type = v.getUint32(o + 4, true);
       if (len < 8) break;
       len = Math.min(len, data.length - o);
-      if ((type === 1 || type === 9 || type === 11) && data[o + 8] === 0xFF && data[o + 9] === 0xD8) return data.subarray(o + 8, o + len);
+      if (type !== 17 && len < 200) seen.push(type + ':' + Array.from({ length: Math.min((len - 8) >> 2, 14) }, (_, i) => u(o + 8 + i * 4)).join(','));
+      else seen.push(type + ':(' + len + ')');
+      /* 8 = Fokusrahmen (Zustand, Art, x, y, Breite, Höhe), 14 = Größe des Koordinatensystems */
+      if (type === 8 && len >= 12) {
+        const n = Math.min(u(o + 8), Math.floor((len - 12) / 24));
+        for (let i = 0; i < n; i++) { const q = o + 12 + i * 24; frames.push({ state: u(q), x: u(q + 8), y: u(q + 12), w: u(q + 16), h: u(q + 20) }); }
+      } else if (type === 14 && len >= 16) {
+        const w = u(o + 8), h = u(o + 12);
+        if (w >= 500 && w <= 20000 && h >= 300 && h <= 20000) this.space = { w, h };
+      }
+      if ((type === 1 || type === 9 || type === 11) && data[o + 8] === 0xFF && data[o + 9] === 0xD8) jpeg = data.subarray(o + 8, o + len);
       o += len;
     }
-    return null;
+    if (jpeg) this.frames = frames;
+    /* Für die Diagnose: Aufbau festhalten, wenn er neu ist oder sich Fokusrahmen erstmals melden */
+    const kind = seen.map(x => x.split(':')[0]).join() + (frames.length ? '+' + frames.map(f => f.state).slice(0, 4) : '');
+    if (jpeg && !(this.kinds ??= new Set()).has(kind) && this.kinds.size < 12) { this.kinds.add(kind); log('Live-Daten', seen.join(' | ')); }
+    return jpeg;
   }
 
   async keepAlive() {
@@ -420,6 +445,16 @@ class Eos {
     if (rc !== OK) throw new UserError('Autofokus nicht möglich. Steht das Objektiv auf AF?');
     await sleep(1500);
     if (this.has(OP.AfCancel)) await this.ptp.cmd(OP.AfCancel);
+  }
+
+  /* x, y: Mitte des neuen Fokuspunkts im Koordinatensystem der Kamera */
+  async focusAt(x, y) {
+    if (!this.has(OP.TouchAf)) throw new UserError('Fokuspunkt setzen kann diese Kamera per USB nicht.');
+    const { rc } = await this.ptp.cmd(OP.TouchAf, [3, Math.round(x), Math.round(y)]);
+    if (rc !== OK) throw new UserError(rc === BUSY ? 'Die Kamera ist gerade beschäftigt. Tippe noch einmal.' : 'Fokuspunkt nicht angenommen. Steht das Objektiv auf AF?');
+    /* Verfolgt oder fokussiert die Kamera von selbst, nicht stören. Sonst einmal scharfstellen. */
+    for (let i = 0; i < 8; i++) { await sleep(100); if (this.frames.some(f => f.state & 5)) return; }
+    if (this.has(OP.DoAf)) await this.focus();
   }
 
   async shoot() {
@@ -465,6 +500,13 @@ class DemoCam {
     this.props = new Map([[PROP.Shutter, 0x65], [PROP.Aperture, 0x20], [PROP.Iso, 0x60], [PROP.EvfOutput, 2]]);
     this.choices = new Map([[PROP.Shutter, range(PROP.Shutter, 0x38, 0x98)], [PROP.Aperture, range(PROP.Aperture, 0x20, 0x50)], [PROP.Iso, [0, ...range(PROP.Iso, 0x48, 0x80)]]]);
   }
+  space = { w: 6000, h: 4000 }; frames = []; target = 'A'; spot = null; blurs = { A: 0, B: 7, bg: 7 };
+  people() { const t = (performance.now() - this.t0) / 1000; return { A: 600 + Math.sin(t * .7) * 200, B: 210 }; }
+  async focusAt(x, y) {
+    x /= 6.25; y /= 6.25; const p = this.people();
+    this.target = Object.keys(p).find(k => Math.abs(x - p[k]) < 80 && y > 330) || 'bg'; this.spot = { x, y };
+    await sleep(500);
+  }
   async connect() {} async events() {} async keepAlive() {} async close() {}
   async focus() { await sleep(800); } async shoot() { await sleep(400); }
   async expose(prop, v) { await sleep(60); this.props.set(prop, v); this.onexposure?.(); }
@@ -475,10 +517,17 @@ class DemoCam {
     const ev = p(PROP.Iso) ? ((p(PROP.Iso) - 0x60) - (p(PROP.Aperture) - 0x20) - (p(PROP.Shutter) - 0x65)) / 8 : 0;
     g.fillStyle = '#5b5348'; g.fillRect(0, 0, 960, 640);
     g.fillStyle = '#3a342d'; g.fillRect(0, 470, 960, 170);
-    const far = 4 + 4 * Math.sin(t * .8), blur = n => { g.filter = n > .4 ? `blur(${n.toFixed(1)}px)` : 'none'; };
-    blur(far);
+    for (const k in this.blurs) this.blurs[k] += ((k === this.target ? 0 : 7) - this.blurs[k]) * .3;
+    const blur = n => { g.filter = n > .4 ? `blur(${n.toFixed(1)}px)` : 'none'; }, pos = this.people();
+    blur(this.blurs.bg);
     for (const x of [130, 400, 670]) { g.fillStyle = '#c9d6e2'; g.beginPath(); g.arc(x + 80, 190, 80, Math.PI, 0); g.lineTo(x + 160, 400); g.lineTo(x, 400); g.fill(); }
-    blur(8 - far); g.fillStyle = '#d9a441'; g.beginPath(); g.arc(480 + Math.sin(t) * 260, 400, 46, 0, 7); g.fill(); g.fillRect(480 + Math.sin(t) * 260 - 60, 450, 120, 130);
+    for (const [k, col] of [['B', '#7fa37a'], ['A', '#d9a441']]) {
+      blur(this.blurs[k]); g.fillStyle = col; g.beginPath(); g.arc(pos[k], 400, 46, 0, 7); g.fill(); g.fillRect(pos[k] - 60, 450, 120, 130);
+      g.fillStyle = '#222'; g.beginPath(); g.arc(pos[k] - 15, 392, 5, 0, 7); g.arc(pos[k] + 15, 392, 5, 0, 7); g.fill();
+    }
+    const box = (state, x, y, r) => ({ state, x: (x - r) * 6.25, y: (y - r) * 6.25, w: r * 12.5, h: r * 12.5 });
+    this.frames = ['A', 'B'].map(k => box(k === this.target ? 20 : 32, pos[k], 400, 52));
+    if (this.target === 'bg') this.frames.push(box(17, this.spot.x, this.spot.y, 40));
     g.filter = 'none'; g.fillStyle = ev < 0 ? `rgba(0,0,0,${1 - 2 ** Math.max(ev, -6)})` : `rgba(255,255,255,${1 - 2 ** -ev})`; g.fillRect(0, 0, 960, 640);
     const b = await new Promise(r => this.cv.toBlob(r, 'image/jpeg', .8));
     return new Uint8Array(await b.arrayBuffer());
@@ -638,7 +687,7 @@ async function draw(jpeg) {
   try {
     const bmp = await createImageBitmap(new Blob([jpeg], { type: 'image/jpeg' }));
     if (cv.width !== bmp.width || cv.height !== bmp.height) { cv.width = bmp.width; cv.height = bmp.height; log('Bildgröße', bmp.width + 'x' + bmp.height); layout(); }
-    ctx.drawImage(bmp, 0, 0); peaking.draw(bmp); bmp.close(); frames++;
+    ctx.drawImage(bmp, 0, 0); peaking.draw(bmp); showFrames(); bmp.close(); frames++;
   } catch (e) { log('Bild defekt:', e.message); }
   finally { decoding = false; }
 }
@@ -823,12 +872,52 @@ $('bExp').onclick = () => { const x = $('exp'); x.hidden = !x.hidden; $('bExp').
 async function setClean(on) {
   $('live').classList.toggle('clean', on);
   if (on) {
-    hint('Zum Zurückholen aufs Bild tippen', 2500);
+    hint('Aufs Bild tippen setzt den Fokus', 2500);
     if (!document.fullscreenElement) try { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); } catch {}
   } else { hint(''); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); }
 }
 $('full').onclick = () => setClean(true);
-$('view').onclick = e => { if (!e.target.closest('button,#exp')) setClean(!$('live').classList.contains('clean')); };
+$('menu').onclick = () => setClean(false);
+
+/* Lage des Live-Bilds im Koordinatensystem der Kamera; bei anderem Seitenverhältnis mittig beschnitten */
+function camArea() {
+  const sp = cam?.space; if (!sp || !cv.width) return null;
+  const ratio = cv.width / cv.height / (sp.w / sp.h);
+  const w = ratio < .98 ? sp.w * ratio : sp.w, h = ratio > 1.02 ? sp.h / ratio : sp.h;
+  return { x: (sp.w - w) / 2, y: (sp.h - h) / 2, w, h };
+}
+const boxes = [];
+function showFrames() {
+  const a = camArea();
+  /* Zustand 0 = Feld ohne Aufgabe, sehr große Rahmen = gesamter AF-Bereich: beides weglassen */
+  const list = !a ? [] : cam.frames.filter(f => f.state && f.w && f.h && f.w * f.h < a.w * a.h * .5).slice(0, 60);
+  while (boxes.length < list.length) boxes.push($('af').appendChild(document.createElement('i')));
+  boxes.forEach((b, n) => {
+    const f = list[n]; b.hidden = !f; if (!f) return;
+    b.className = f.state & 4 ? 'track' : f.state & 1 ? 'ok' : '';
+    b.style.cssText = `left:${(f.x - a.x) / a.w * 100}%;top:${(f.y - a.y) / a.h * 100}%;width:${f.w / a.w * 100}%;height:${f.h / a.h * 100}%`;
+  });
+}
+/* Tippen aufs Bild setzt den Fokus; bei schnellem Tippen zählt der letzte Punkt */
+let nextTap = null, tapping = false;
+async function tapFocus(fx, fy) {
+  const m = document.createElement('b'); m.style.cssText = `left:${fx * 100}%;top:${fy * 100}%`;
+  $('af').append(m); setTimeout(() => m.remove(), 800);
+  nextTap = [fx, fy]; if (tapping) return; tapping = true;
+  while (nextTap && cam) {
+    const [x, y] = nextTap, a = camArea(); nextTap = null;
+    try {
+      if (!a) throw new UserError('Deine Kamera meldet keine Fokusposition. Setz den Fokuspunkt an der Kamera.');
+      await cam.focusAt(a.x + x * a.w, a.y + y * a.h);
+    } catch (e) { log('Tipp-Fokus:', e.message); if (running) hint(e instanceof UserError ? e.message : 'Hat nicht geklappt: ' + e.message, 3500); }
+  }
+  tapping = false;
+}
+$('view').onclick = e => {
+  if (e.target.closest('button,#exp')) return;
+  const q = $('stage').getBoundingClientRect(), x = (e.clientX - q.left) / q.width, y = (e.clientY - q.top) / q.height;
+  if (x >= 0 && x <= 1 && y >= 0 && y <= 1) tapFocus(x, y);
+};
 /* Vollbild per Wischgeste oder Esc verlassen: Menü auch zurückholen */
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) $('live').classList.remove('clean'); });
 $('demo').onclick = () => { showMsg(''); enter(new DemoCam()); };
