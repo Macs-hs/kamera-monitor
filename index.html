@@ -29,6 +29,7 @@ ol b{color:var(--text);font-weight:600}
 #view{flex:1;min-height:0;min-width:0;position:relative;display:grid;place-items:center;overflow:hidden}
 #stage{position:absolute;overflow:hidden}
 canvas{width:100%;height:100%;display:block}
+#peak{position:absolute;inset:0;pointer-events:none;filter:drop-shadow(0 0 1px #f00) drop-shadow(0 0 1px #f00)}
 #grid{position:absolute;inset:0;pointer-events:none;
   background:
   linear-gradient(90deg,transparent calc(33.333% - 1px),#fff9 calc(33.333% - 1px),#fff9 33.333%,transparent 33.333%,transparent calc(66.666% - 1px),#fff9 calc(66.666% - 1px),#fff9 66.666%,transparent 66.666%),
@@ -38,12 +39,12 @@ canvas{width:100%;height:100%;display:block}
 #info{display:flex;justify-content:space-between;gap:12px;font-size:14px;color:var(--mute);background:var(--bg);
   padding:max(10px,env(safe-area-inset-top)) 16px 10px;font-variant-numeric:tabular-nums}
 #name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text)}
-#bar{background:var(--bg);display:flex;align-items:center;justify-content:space-around;gap:4px;
-  padding:12px 8px max(14px,env(safe-area-inset-bottom))}
-.tool{min-width:50px;flex:0 1 62px;min-height:56px;border-radius:12px;font-size:13px;color:var(--mute);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+#bar{background:var(--bg);display:flex;align-items:center;justify-content:space-around;gap:2px;
+  padding:12px 4px max(14px,env(safe-area-inset-bottom))}
+.tool{padding:0;min-width:0;flex:1 1 0;max-width:72px;min-height:56px;border-radius:12px;font-size:12px;color:var(--mute);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
 .tool svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .tool[aria-pressed=true]{color:var(--text);background:var(--panel)}
-#shoot{width:72px;height:72px;border-radius:50%;border:4px solid #fff;padding:5px;flex:none}
+#shoot{width:64px;height:64px;border-radius:50%;border:4px solid #fff;padding:5px;flex:none}
 #shoot::before{content:"";display:block;width:100%;height:100%;border-radius:50%;background:var(--red)}
 #shoot:active::before{transform:scale(.88)}
 /* Tally: Rahmen um das Bild plus Schild mit Text, damit es nicht nur an der Farbe hängt */
@@ -90,9 +91,10 @@ dialog input{width:100%;min-height:52px;font:inherit;font-size:18px;color:inheri
   #expNote{grid-column:1/-1}
   #live{flex-direction:row}
   #info{position:absolute;z-index:2;top:0;left:0;background:none;text-shadow:0 1px 3px #000;gap:16px}
-  #bar{flex-direction:column;padding:8px max(8px,env(safe-area-inset-right)) 8px 8px}
+  #bar{display:grid;grid-template-columns:58px 58px;align-content:space-evenly;justify-items:center;padding:4px max(4px,env(safe-area-inset-right)) 4px 4px}
+  #shoot{order:1;grid-column:1/-1}#bExp,#bOff{order:2}
   #view{order:0}#bar{order:1}
-  .tool{min-height:44px;flex:0 1 48px;width:58px;gap:2px;font-size:12px}
+  .tool{min-height:50px;width:58px;gap:2px}
   .tool svg{width:22px;height:22px}
   #shoot{width:58px;height:58px}
   #hint{top:60px}
@@ -118,7 +120,7 @@ dialog input{width:100%;min-height:52px;font:inherit;font-size:18px;color:inheri
 <section id="live" hidden>
   <div id="info"><span id="name"></span><span id="fps"></span></div>
   <div id="view">
-    <div id="stage"><canvas id="cv"></canvas><div id="grid" hidden></div>
+    <div id="stage"><canvas id="cv"></canvas><canvas id="peak" hidden></canvas><div id="grid" hidden></div>
       <div id="level" hidden><i id="fixL"></i><i id="line"></i><i id="fixR"></i><span id="deg"></span></div></div>
     <button id="zero" hidden>Waage nullen</button>
     <div id="exp" hidden></div>
@@ -128,8 +130,9 @@ dialog input{width:100%;min-height:52px;font:inherit;font-size:18px;color:inheri
   <div id="bar">
     <button class="tool" id="bGrid" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 4h18v16H3zM9 4v16M15 4v16M3 9.3h18M3 14.7h18"/></svg>Raster</button>
     <button class="tool" id="bLevel" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="2" y="8" width="20" height="8" rx="4"/><path d="M9 8v8M15 8v8"/><circle cx="12" cy="12" r="1.2"/></svg>Waage</button>
-    <button class="tool" id="bAf"><svg viewBox="0 0 24 24"><path d="M3 8V4h4M17 4h4v4M21 16v4h-4M7 20H3v-4"/><circle cx="12" cy="12" r="2.5"/></svg>Fokus</button>
+    <button class="tool" id="bPeak" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M2 19l6-11 4 6 3-4 7 9z"/><path d="M8 8l-2.6 4.8M8 8l2.6 3.9" stroke="#ff3b3b" stroke-width="3"/></svg>Peaking</button>
     <button id="shoot" aria-label="Foto auslösen"></button>
+    <button class="tool" id="bAf"><svg viewBox="0 0 24 24"><path d="M3 8V4h4M17 4h4v4M21 16v4h-4M7 20H3v-4"/><circle cx="12" cy="12" r="2.5"/></svg>Fokus</button>
     <button class="tool" id="bExp" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>Werte</button>
     <button class="tool" id="bOff"><svg viewBox="0 0 24 24"><path d="M12 3v8M6.5 6.5a8 8 0 1 0 11 0"/></svg>Trennen</button>
   </div>
@@ -465,9 +468,11 @@ class DemoCam {
     const ev = ((p(PROP.Iso) - 0x60) - (p(PROP.Aperture) - 0x20) - (p(PROP.Shutter) - 0x65)) / 8;
     g.fillStyle = '#5b5348'; g.fillRect(0, 0, 960, 640);
     g.fillStyle = '#3a342d'; g.fillRect(0, 470, 960, 170);
+    const far = 4 + 4 * Math.sin(t * .8), blur = n => { g.filter = n > .4 ? `blur(${n.toFixed(1)}px)` : 'none'; };
+    blur(far);
     for (const x of [130, 400, 670]) { g.fillStyle = '#c9d6e2'; g.beginPath(); g.arc(x + 80, 190, 80, Math.PI, 0); g.lineTo(x + 160, 400); g.lineTo(x, 400); g.fill(); }
-    g.fillStyle = '#d9a441'; g.beginPath(); g.arc(480 + Math.sin(t) * 260, 400, 46, 0, 7); g.fill(); g.fillRect(480 + Math.sin(t) * 260 - 60, 450, 120, 130);
-    g.fillStyle = ev < 0 ? `rgba(0,0,0,${1 - 2 ** Math.max(ev, -6)})` : `rgba(255,255,255,${1 - 2 ** -ev})`; g.fillRect(0, 0, 960, 640);
+    blur(8 - far); g.fillStyle = '#d9a441'; g.beginPath(); g.arc(480 + Math.sin(t) * 260, 400, 46, 0, 7); g.fill(); g.fillRect(480 + Math.sin(t) * 260 - 60, 450, 120, 130);
+    g.filter = 'none'; g.fillStyle = ev < 0 ? `rgba(0,0,0,${1 - 2 ** Math.max(ev, -6)})` : `rgba(255,255,255,${1 - 2 ** -ev})`; g.fillRect(0, 0, 960, 640);
     const b = await new Promise(r => this.cv.toBlob(r, 'image/jpeg', .8));
     return new Uint8Array(await b.arrayBuffer());
   }
@@ -574,6 +579,51 @@ new ResizeObserver(layout).observe($('view'));
 async function keepAwake() { try { wake = await navigator.wakeLock?.request('screen'); } catch {} }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && running) keepAwake(); });
 
+/* Fokus-Peaking: wird auf dem Handy aus jedem Bild berechnet, die Kamera ist nicht beteiligt.
+   Markiert werden Kanten, deren Helligkeit auf kurzer Strecke springt. Eine unscharfe Kante ändert
+   sich dagegen allmählich: auf 6 Pixel dreimal so stark wie auf 2. Daran wird sie aussortiert. */
+const peaking = {
+  gl: null, limit: .14, sharp: .55,
+  init() {
+    const c = $('peak'), gl = c.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false });
+    if (!gl) return false;
+    const sh = (type, src) => { const x = gl.createShader(type); gl.shaderSource(x, src); gl.compileShader(x); gl.attachShader(pr, x); };
+    const pr = gl.createProgram();
+    sh(gl.VERTEX_SHADER, 'attribute vec2 p;varying vec2 u;void main(){u=vec2(p.x+1.,1.-p.y)/2.;gl_Position=vec4(p,0.,1.);}');
+    sh(gl.FRAGMENT_SHADER, `precision highp float;varying vec2 u;uniform sampler2D t;uniform vec2 px;uniform float lim,sharp;
+      float l(float x,float y){return dot(texture2D(t,u+vec2(x,y)*px).rgb,vec3(.299,.587,.114));}
+      /* Mittel aus drei Pixeln längs der Kante: dämpft Bildrauschen bei hohem ISO */
+      float col(float x){return (l(x,-1.)+l(x,0.)+l(x,1.))/3.;}
+      float row(float y){return (l(-1.,y)+l(0.,y)+l(1.,y))/3.;}
+      float edge(float n,float w){return smoothstep(lim,lim*1.5,n)*step(w*sharp,n);}
+      void main(){
+        float h=edge(abs(col(1.)-col(-1.)),abs(col(3.)-col(-3.)));
+        float v=edge(abs(row(1.)-row(-1.)),abs(row(3.)-row(-3.)));
+        float a=max(h,v);gl_FragColor=vec4(a,0.,0.,a);}`);
+    gl.linkProgram(pr);
+    if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) { log('Peaking:', gl.getProgramInfoLog(pr)); return false; }
+    gl.useProgram(pr);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    const at = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(at);
+    gl.vertexAttribPointer(at, 2, gl.FLOAT, false, 0, 0);
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    this.px = gl.getUniformLocation(pr, 'px'); this.lim = gl.getUniformLocation(pr, 'lim'); this.shp = gl.getUniformLocation(pr, 'sharp');
+    c.addEventListener('webglcontextlost', e => { e.preventDefault(); this.gl = null; });
+    c.addEventListener('webglcontextrestored', () => this.init());
+    this.gl = gl; return true;
+  },
+  draw(bmp) {
+    const gl = this.gl, c = $('peak'); if (!gl || c.hidden) return;
+    if (c.width !== bmp.width || c.height !== bmp.height) { c.width = bmp.width; c.height = bmp.height; }
+    gl.viewport(0, 0, c.width, c.height);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, bmp);
+    gl.uniform2f(this.px, 1 / c.width, 1 / c.height); gl.uniform1f(this.lim, this.limit); gl.uniform1f(this.shp, this.sharp);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+};
+
 let decoding = false;
 async function draw(jpeg) {
   if (decoding) return;              // lieber ein Bild auslassen als Verzögerung aufbauen
@@ -581,7 +631,7 @@ async function draw(jpeg) {
   try {
     const bmp = await createImageBitmap(new Blob([jpeg], { type: 'image/jpeg' }));
     if (cv.width !== bmp.width || cv.height !== bmp.height) { cv.width = bmp.width; cv.height = bmp.height; log('Bildgröße', bmp.width + 'x' + bmp.height); layout(); }
-    ctx.drawImage(bmp, 0, 0); bmp.close(); frames++;
+    ctx.drawImage(bmp, 0, 0); peaking.draw(bmp); bmp.close(); frames++;
   } catch (e) { log('Bild defekt:', e.message); }
   finally { decoding = false; }
 }
@@ -667,12 +717,23 @@ $('connect').onclick = start;
 $('bOff').onclick = () => stop('');
 
 /* Einstellungen der Anzeige merken */
-const prefs = { grid: false, level: false, zero: 0 };
+const prefs = { grid: false, level: false, zero: 0, peak: 0 };
 try { Object.assign(prefs, JSON.parse(localStorage.getItem('anzeige'))); } catch {}
 const savePrefs = () => { try { localStorage.setItem('anzeige', JSON.stringify(prefs)); } catch {} };
 function showGrid() { $('grid').hidden = !prefs.grid; $('bGrid').setAttribute('aria-pressed', prefs.grid); }
 $('bGrid').onclick = () => { prefs.grid = !prefs.grid; savePrefs(); showGrid(); };
 showGrid();
+
+/* Peaking: jeder Tipp schaltet eine Stufe weiter */
+const PEAK = [['aus'], ['normal', .14, .55], ['empfindlich', .08, .5], ['nur starke Kanten', .26, .55]];
+function showPeak() {
+  if (prefs.peak && !peaking.gl && !peaking.init()) { prefs.peak = 0; hint('Peaking kann dieses Gerät nicht darstellen.', 3000); }
+  if (!PEAK[prefs.peak]) prefs.peak = 0;
+  [, peaking.limit = .14, peaking.sharp = .55] = PEAK[prefs.peak];
+  $('peak').hidden = !prefs.peak; $('bPeak').setAttribute('aria-pressed', !!prefs.peak);
+}
+$('bPeak').onclick = () => { prefs.peak = (prefs.peak + 1) % PEAK.length; hint('Peaking: ' + PEAK[prefs.peak][0], 1500); showPeak(); savePrefs(); };
+showPeak();
 
 /* Wasserwaage: misst die Neigung des Handys. Sitzt es schief an der Kamera, gleicht „nullen“ das aus. */
 let roll = null, levelTimer = 0;
