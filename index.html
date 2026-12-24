@@ -29,7 +29,7 @@ ol b{color:var(--text);font-weight:600}
 #view{flex:1;min-height:0;min-width:0;position:relative;display:grid;place-items:center;overflow:hidden}
 #stage{position:absolute;overflow:hidden}
 canvas{width:100%;height:100%;display:block}
-#peak{position:absolute;inset:0;pointer-events:none;filter:drop-shadow(0 0 1px #f00) drop-shadow(0 0 1px #f00)}
+#peak{position:absolute;inset:0;pointer-events:none}
 #grid{position:absolute;inset:0;pointer-events:none;
   background:
   linear-gradient(90deg,transparent calc(33.333% - 1px),#fff9 calc(33.333% - 1px),#fff9 33.333%,transparent 33.333%,transparent calc(66.666% - 1px),#fff9 calc(66.666% - 1px),#fff9 66.666%,transparent 66.666%),
@@ -669,8 +669,10 @@ const peaking = {
       float row(float y){return (l(-1.,y)+l(0.,y)+l(1.,y))/3.;}
       float edge(float n,float w){return smoothstep(lim,lim*1.5,n)*step(w*sharp,n);}
       void main(){
-        float h=edge(abs(col(1.)-col(-1.)),abs(col(3.)-col(-3.)));
-        float v=edge(abs(row(1.)-row(-1.)),abs(row(3.)-row(-3.)));
+        /* Nur die stärkste Stelle quer zur Kante bleibt stehen: Linie einen Bildpunkt breit */
+        float h=abs(col(1.)-col(-1.)),v=abs(row(1.)-row(-1.)),k=.004;
+        if(h>lim){float c=col(0.);h=h>abs(c-col(-2.))+k&&h>=abs(col(2.)-c)-k?edge(h,abs(col(3.)-col(-3.))):0.;}else h=0.;
+        if(v>lim){float c=row(0.);v=v>abs(c-row(-2.))+k&&v>=abs(row(2.)-c)-k?edge(v,abs(row(3.)-row(-3.))):0.;}else v=0.;
         float a=max(h,v);gl_FragColor=vec4(a,0.,0.,a);}`);
     gl.linkProgram(pr);
     if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) { log('Peaking:', gl.getProgramInfoLog(pr)); return false; }
