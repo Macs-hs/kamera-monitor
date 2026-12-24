@@ -201,7 +201,7 @@ const OP = {
   GetDeviceInfo: 0x1001, OpenSession: 0x1002, CloseSession: 0x1003,
   SetProp: 0x9110, SetRemoteMode: 0x9114, SetEventMode: 0x9115, GetEvent: 0x9116,
   KeepDeviceOn: 0x911D, ReleaseOn: 0x9128, ReleaseOff: 0x9129,
-  GetViewFinderData: 0x9153, DoAf: 0x9154, TouchAf: 0x915B, AfCancel: 0x9160
+  GetViewFinderData: 0x9153, RequestLevel: 0x913E, DoAf: 0x9154, TouchAf: 0x915B, AfCancel: 0x9160
 };
 const PROP = { Aperture: 0xD101, Shutter: 0xD102, Iso: 0xD103, CaptureDestination: 0xD11C, EvfOutput: 0xD1B0, EvfMode: 0xD1B1 };
 
@@ -323,7 +323,7 @@ function parseDeviceInfo(b) {
 
 /* ---------- Canon EOS ---------- */
 class Eos {
-  constructor(dev) { this.ptp = new Ptp(dev); this.props = new Map(); this.choices = new Map(); this.frames = []; this.space = null; }
+  constructor(dev) { this.ptp = new Ptp(dev); this.props = new Map(); this.choices = new Map(); this.frames = []; this.space = null; this.level = null; }
   has(op) { return this.info.ops.has(op); }
 
   async connect() {
@@ -403,6 +403,10 @@ class Eos {
         for (let i = 0; i < n; i++) a.push(v.getUint32(o + 20 + i * 4, true));
         this.choices.set(v.getUint32(o + 8, true), a);
       }
+      if (this.logEvents && type !== 0xC18A && this.logEvents.size < 40) {
+        const id = hex(type) + (len >= 12 ? '/' + hex(v.getUint32(o + 8, true)) : '');
+        if (!this.logEvents.has(id)) { this.logEvents.add(id); log('Ereignis', id, 'Länge', len, Array.from({ length: Math.min((len - 8) >> 2, 8) }, (_, i) => v.getUint32(o + 8 + i * 4, true)).join(',')); }
+      }
       if ((type === 0xC189 || type === 0xC18A) && len >= 12 && NAMES[v.getUint32(o + 8, true)]) changed = true;
       o += len;
     }
@@ -427,6 +431,10 @@ class Eos {
       if (type === 8 && len >= 12) {
         const n = Math.min(u(o + 8), Math.floor((len - 12) / 24));
         for (let i = 0; i < n; i++) { const q = o + 12 + i * 24; frames.push({ state: u(q), x: u(q + 8), y: u(q + 12), w: u(q + 16), h: u(q + 20) }); }
+      /* 16 = Wasserwaage der Kamera: Drehung (gegen den Uhrzeigersinn, von hinten gesehen) und Neigung in 1/100 Grad */
+      } else if (type === 16 && len >= 24) {
+        const deg = n => { const d = n % 36000 / 100; return d > 180 ? d - 360 : d; };
+        if (u(o + 16) <= 36000 && u(o + 20) <= 36000) this.level = { roll: deg(u(o + 16)), pitch: deg(u(o + 20)) };
       } else if (type === 14 && len >= 16) {
         const w = u(o + 8), h = u(o + 12);
         if (w >= 500 && w <= 20000 && h >= 300 && h <= 20000) this.space = { w, h };
@@ -460,6 +468,13 @@ class Eos {
     if (rc !== OK) throw new UserError('Autofokus nicht möglich. Steht das Objektiv auf AF?');
     await sleep(1500);
     if (this.has(OP.AfCancel)) await this.ptp.cmd(OP.AfCancel);
+  }
+
+  /* Ältere Modelle melden die Waage erst auf Anforderung */
+  async askLevel(on) {
+    if (this.level && on || !this.has(OP.RequestLevel)) return;
+    const { rc } = await this.ptp.cmd(OP.RequestLevel, [on ? 1 : 0]);
+    log('Waage', on ? 'angefordert' : 'beendet', hex(rc)); this.logEvents = on ? new Set() : null;
   }
 
   /* x, y: Mitte des neuen Fokuspunkts im Koordinatensystem der Kamera */
@@ -515,7 +530,7 @@ class DemoCam {
     this.props = new Map([[PROP.Shutter, 0x65], [PROP.Aperture, 0x20], [PROP.Iso, 0x60], [PROP.EvfOutput, 2]]);
     this.choices = new Map([[PROP.Shutter, range(PROP.Shutter, 0x38, 0x98)], [PROP.Aperture, range(PROP.Aperture, 0x20, 0x50)], [PROP.Iso, [0, ...range(PROP.Iso, 0x48, 0x80)]]]);
   }
-  space = { w: 6000, h: 4000 }; frames = []; target = 'A'; spot = null; blurs = { A: 0, B: 7, bg: 7 };
+  space = { w: 6000, h: 4000 }; level = null; frames = []; target = 'A'; spot = null; blurs = { A: 0, B: 7, bg: 7 };
   people() { const t = (performance.now() - this.t0) / 1000; return { A: 600 + Math.sin(t * .7) * 200, B: 210 }; }
   async focusAt(x, y) {
     x /= 6.25; y /= 6.25; const p = this.people();
@@ -532,6 +547,7 @@ class DemoCam {
     const ev = p(PROP.Iso) ? ((p(PROP.Iso) - 0x60) - (p(PROP.Aperture) - 0x20) - (p(PROP.Shutter) - 0x65)) / 8 : 0;
     g.fillStyle = '#5b5348'; g.fillRect(0, 0, 960, 640);
     g.fillStyle = '#3a342d'; g.fillRect(0, 470, 960, 170);
+    this.level = { roll: Math.sin(t * .4) * 4, pitch: -2 };
     for (const k in this.blurs) this.blurs[k] += ((k === this.target ? 0 : 7) - this.blurs[k]) * .3;
     const blur = n => { g.filter = n > .4 ? `blur(${n.toFixed(1)}px)` : 'none'; }, pos = this.people();
     blur(this.blurs.bg);
@@ -705,7 +721,7 @@ async function draw(jpeg) {
   try {
     const bmp = await createImageBitmap(new Blob([jpeg], { type: 'image/jpeg' }));
     if (cv.width !== bmp.width || cv.height !== bmp.height) { cv.width = bmp.width; cv.height = bmp.height; log('Bildgröße', bmp.width + 'x' + bmp.height); layout(); }
-    ctx.drawImage(bmp, 0, 0); peaking.draw(bmp); showFrames(); bmp.close(); frames++;
+    ctx.drawImage(bmp, 0, 0); peaking.draw(bmp); showFrames(); if (cam?.level) showLevel(cam.level.roll, cam.level.pitch); bmp.close(); frames++;
   } catch (e) { log('Bild defekt:', e.message); }
   finally { decoding = false; }
 }
@@ -810,27 +826,43 @@ function showPeak() {
 $('bPeak').onclick = () => { prefs.peak = (prefs.peak + 1) % PEAK.length; hint('Peaking: ' + PEAK[prefs.peak][0], 1500); showPeak(); savePrefs(); };
 showPeak();
 
-/* Wasserwaage: misst die Neigung des Handys. Sitzt es schief an der Kamera, gleicht „nullen“ das aus. */
+/* Wasserwaage: kommt von der Kamera, denn auf einem Gimbal oder Schwenkarm neigt sich das Handy anders.
+   Nur wenn die Kamera nichts meldet, springt der Sensor im Handy ein; das steht dann dabei. */
 let roll = null, levelTimer = 0;
 const near = d => d - 90 * Math.round(d / 90);      // Abweichung zur nächsten geraden Lage, egal ob hoch, quer oder kopfüber
+const deg = n => Math.abs(n).toFixed(1).replace('.', ',') + '°';
+function showLevel(value, pitch, prefix = '') {
+  if ($('level').hidden) return;
+  if (!prefix) $('zero').hidden = true;
+  const v = near(value), steep = Math.abs(pitch ?? 0) > 70, ok = !steep && Math.abs(v) < .75;
+  $('level').classList.toggle('ok', ok);
+  $('line').style.transform = `rotate(${steep ? 0 : v.toFixed(2)}deg)`; $('line').style.opacity = steep ? .3 : 1;
+  $('deg').textContent = prefix + (steep ? 'zu steil zum Messen' : ok ? 'Gerade' : deg(v))
+    + (pitch === undefined || steep ? '' : Math.abs(pitch) < .75 ? '' : ` · ${deg(pitch)} nach ${pitch > 0 ? 'oben' : 'unten'}`);
+}
 function onMotion(e) {
-  const a = e.accelerationIncludingGravity; if (!a || a.x === null) return;
+  const a = e.accelerationIncludingGravity; if (cam?.level || !a || a.x === null) return;
   const g = Math.hypot(a.x, a.y, a.z); if (g < 1) return;
-  const flat = Math.hypot(a.x, a.y) / g < .35;      // Handy liegt fast flach: seitliche Neigung nicht messbar
   const r = near(Math.atan2(a.x, a.y) * 180 / Math.PI);
   if (roll === null) roll = r; else roll = near(roll + near(r - roll) * .12);
-  const v = near(roll - prefs.zero), ok = !flat && Math.abs(v) < .5;
-  $('level').classList.toggle('ok', ok);
-  $('line').style.transform = `rotate(${flat ? 0 : v.toFixed(2)}deg)`; $('line').style.opacity = flat ? .3 : 1;
-  $('deg').textContent = flat ? 'Handy liegt zu flach' : ok ? 'Gerade' : Math.abs(v).toFixed(1).replace('.', ',') + '°';
+  if (Math.hypot(a.x, a.y) / g < .35) showLevel(0, 90, 'Handy: '); else showLevel(roll - prefs.zero, undefined, 'Handy: ');
 }
 function levelOn() {
-  $('level').hidden = $('zero').hidden = false; $('bLevel').setAttribute('aria-pressed', true); roll = null; $('deg').textContent = '';
-  addEventListener('devicemotion', onMotion);
+  $('level').hidden = false; $('zero').hidden = true; $('bLevel').setAttribute('aria-pressed', true); roll = null; $('deg').textContent = 'Warte auf Kamera …';
+  $('level').classList.remove('ok'); $('line').style.transform = '';
+  const c = cam; c?.askLevel?.(true).catch(e => log('Waage:', e.message));
   clearTimeout(levelTimer);
-  levelTimer = setTimeout(() => { if (roll === null) { levelOff(); hint('Dieses Gerät liefert keine Neigungsdaten.', 3500); } }, 2000);
+  levelTimer = setTimeout(() => {
+    if (cam !== c || c?.level) return;
+    log('Kamera meldet keine Neigung'); addEventListener('devicemotion', onMotion); $('zero').hidden = false;
+    hint('Deine Kamera meldet keine Neigung. Gemessen wird jetzt das Handy.', 4000);
+    levelTimer = setTimeout(() => { if (roll === null && !cam?.level) { levelOff(); hint('Weder Kamera noch Handy liefern Neigungsdaten.', 3500); } }, 2000);
+  }, 3000);
 }
-function levelOff() { clearTimeout(levelTimer); removeEventListener('devicemotion', onMotion); $('level').hidden = $('zero').hidden = true; $('bLevel').setAttribute('aria-pressed', false); }
+function levelOff() {
+  if (!$('level').hidden) cam?.askLevel?.(false).catch(() => {});
+  clearTimeout(levelTimer); removeEventListener('devicemotion', onMotion); $('level').hidden = $('zero').hidden = true; $('bLevel').setAttribute('aria-pressed', false);
+}
 $('bLevel').onclick = () => { prefs.level = $('level').hidden; savePrefs(); prefs.level ? levelOn() : levelOff(); };
 $('zero').onclick = () => { if (roll === null) return; prefs.zero = roll; savePrefs(); hint('Diese Lage gilt jetzt als gerade', 2000); };
 
