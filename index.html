@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#0b0c0d">
+<title>Kamera-Monitor</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.png">
+<style>
+:root{--bg:#0b0c0d;--panel:#17191b;--line:#2c3033;--text:#f2f0eb;--mute:#a3a8ab;--red:#e5383b}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{height:100%;background:var(--bg);color:var(--text);font:16px/1.45 system-ui,Roboto,sans-serif;overscroll-behavior:none}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+button:disabled{opacity:.35}
+.primary{background:var(--red);color:#fff;font-weight:650;font-size:18px;min-height:56px;padding:0 24px;border-radius:14px;width:100%}
+.link{color:var(--mute);text-decoration:underline;text-underline-offset:3px;min-height:48px;padding:0 8px}
+
+#start{min-height:100%;max-width:520px;margin:auto;display:flex;flex-direction:column;justify-content:center;gap:24px;
+  padding:max(24px,env(safe-area-inset-top)) 24px max(24px,env(safe-area-inset-bottom))}
+h1{font-size:30px;line-height:1.15;letter-spacing:-.02em}
+ol{padding-left:22px;display:grid;gap:10px;color:var(--mute)}
+ol b{color:var(--text);font-weight:600}
+#msg{background:#2a1516;border-left:4px solid var(--red);padding:12px 14px;border-radius:0 10px 10px 0;white-space:pre-line}
+
+#live{position:fixed;inset:0;display:flex;flex-direction:column;background:#000}
+#view{flex:1;min-height:0;min-width:0;position:relative;display:grid;place-items:center;overflow:hidden}
+#stage{position:absolute;overflow:hidden}
+canvas{width:100%;height:100%;display:block}
+#grid{position:absolute;inset:0;pointer-events:none;
+  background:
+  linear-gradient(90deg,transparent calc(33.333% - 1px),#fff9 calc(33.333% - 1px),#fff9 33.333%,transparent 33.333%,transparent calc(66.666% - 1px),#fff9 calc(66.666% - 1px),#fff9 66.666%,transparent 66.666%),
+  linear-gradient(transparent calc(33.333% - 1px),#fff9 calc(33.333% - 1px),#fff9 33.333%,transparent 33.333%,transparent calc(66.666% - 1px),#fff9 calc(66.666% - 1px),#fff9 66.666%,transparent 66.666%)}
+#hint{position:absolute;left:16px;right:16px;bottom:16px;text-align:center;pointer-events:none}
+#hint span{display:inline-block;background:#000c;padding:8px 14px;border-radius:10px}
+#info{display:flex;justify-content:space-between;gap:12px;font-size:14px;color:var(--mute);background:var(--bg);
+  padding:max(10px,env(safe-area-inset-top)) 16px 10px;font-variant-numeric:tabular-nums}
+#name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text)}
+#bar{background:var(--bg);display:flex;align-items:center;justify-content:space-around;gap:4px;
+  padding:12px 8px max(14px,env(safe-area-inset-bottom))}
+.tool{min-width:62px;min-height:56px;border-radius:12px;font-size:13px;color:var(--mute);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.tool svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tool[aria-pressed=true]{color:var(--text);background:var(--panel)}
+#shoot{width:72px;height:72px;border-radius:50%;border:4px solid #fff;padding:5px;flex:none}
+#shoot::before{content:"";display:block;width:100%;height:100%;border-radius:50%;background:var(--red)}
+#shoot:active::before{transform:scale(.88)}
+/* Tally: Rahmen um das Bild plus Schild mit Text, damit es nicht nur an der Farbe hängt */
+#view.t{--t:#4a4f53}
+#view.program{--t:#e01b1b}#view.preview{--t:#12a62b}
+#view.t::after{content:"";position:absolute;inset:0;border:12px solid var(--t);pointer-events:none}
+#view.off::after{border-image:repeating-linear-gradient(45deg,#ffd54f 0 12px,#222 12px 24px) 12}
+#tally{position:absolute;z-index:3;top:0;left:50%;transform:translateX(-50%);min-height:48px;max-width:70%;padding:6px 20px 8px;border-radius:0 0 14px 14px;
+  background:var(--t);color:#fff;font-weight:750;font-size:20px;letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#view.off #tally{background:#ffd54f;color:#111}
+.second{width:100%;min-height:52px;border:1.5px solid var(--line);border-radius:14px;padding:8px 16px;text-align:left;background:var(--panel)}
+.second small{display:block;color:var(--mute);font-size:14px}
+dialog{margin:auto;width:min(480px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;border:1px solid var(--line);border-radius:18px;background:var(--bg);color:var(--text);padding:22px}
+dialog::backdrop{background:#000b}
+dialog h2{font-size:22px;margin-bottom:14px}
+dialog label{display:block;font-weight:600;margin-bottom:6px}
+dialog p{color:var(--mute);font-size:15px;margin:8px 0 14px;white-space:pre-line}
+dialog input{width:100%;min-height:52px;font:inherit;font-size:18px;color:inherit;background:var(--panel);border:1.5px solid var(--line);border-radius:12px;padding:0 14px}
+#tList{display:grid;gap:8px;margin:0 0 14px}
+#tList button{min-height:52px;text-align:left;padding:8px 16px;border-radius:12px;background:var(--panel);border:2px solid transparent}
+#tList button[aria-pressed=true]{border-color:#fff}
+.row{display:flex;justify-content:space-between;margin-top:6px}
+@media (orientation:landscape){
+  #live{flex-direction:row}
+  #info{position:absolute;z-index:2;top:0;left:0;background:none;text-shadow:0 1px 3px #000;gap:16px}
+  #bar{flex-direction:column;padding:8px max(8px,env(safe-area-inset-right)) 8px 8px}
+  #view{order:0}#bar{order:1}
+  .tool{min-height:48px}
+  #shoot{width:64px;height:64px}
+}
+</style>
+</head>
+<body>
+<main id="start">
+  <h1>Kamera-Monitor</h1>
+  <ol>
+    <li><b>WLAN und Bluetooth an der Kamera ausschalten.</b> Sonst sperren viele Canon-Modelle den USB-Anschluss.</li>
+    <li><b>Kamera einschalten und per Kabel ans Handy.</b> Fragt Android, welche App geöffnet werden soll: abbrechen.</li>
+    <li><b>Verbinden tippen</b> und die Kamera in der Liste auswählen.</li>
+  </ol>
+  <p id="msg" role="alert" hidden></p>
+  <button class="primary" id="connect">Verbinden</button>
+  <button class="second" id="tOpen">Tally-Licht<small id="tSum">Nicht eingerichtet</small></button>
+  <button class="link" id="diag">Diagnose kopieren</button>
+</main>
+
+<section id="live" hidden>
+  <div id="info"><span id="name"></span><span id="fps"></span></div>
+  <div id="view">
+    <div id="stage"><canvas id="cv"></canvas><div id="grid" hidden></div></div>
+    <button id="tally" hidden></button>
+    <div id="hint" role="status" hidden><span></span></div>
+  </div>
+  <div id="bar">
+    <button class="tool" id="bGrid" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 4h18v16H3zM9 4v16M15 4v16M3 9.3h18M3 14.7h18"/></svg>Raster</button>
+    <button class="tool" id="bAf"><svg viewBox="0 0 24 24"><path d="M3 8V4h4M17 4h4v4M21 16v4h-4M7 20H3v-4"/><circle cx="12" cy="12" r="2.5"/></svg>Fokus</button>
+    <button id="shoot" aria-label="Foto auslösen"></button>
+    <button class="tool" id="bFull"><svg viewBox="0 0 24 24"><path d="M9 4H4v5M15 4h5v5M20 15v5h-5M4 15v5h5"/></svg>Vollbild</button>
+    <button class="tool" id="bOff"><svg viewBox="0 0 24 24"><path d="M12 3v8M6.5 6.5a8 8 0 1 0 11 0"/></svg>Trennen</button>
+  </div>
+</section>
+
+<dialog id="tDlg" aria-labelledby="tH">
+  <h2 id="tH">Tally-Licht</h2>
+  <form id="tForm">
+    <label for="tAddr">Adresse aus der Liedertafel</label>
+    <input id="tAddr" placeholder="192.168.1.50:8090" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false">
+    <p id="tInfo" role="status"></p>
+    <div id="tList"></div>
+    <button class="primary" id="tGo">Suchen</button>
+  </form>
+  <div class="row"><button class="link" id="tOff">Tally ausschalten</button><button class="link" id="tClose">Fertig</button></div>
+</dialog>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const hex = n => '0x' + n.toString(16);
+
+/* ---------- Protokollierung für die Diagnose ---------- */
+const logLines = [];
+function log(...a) {
+  logLines.push(new Date().toISOString().slice(11, 23) + ' ' + a.join(' '));
+  if (logLines.length > 400) logLines.splice(50, 1);
+}
+
+/* ---------- PTP über USB ---------- */
+const OK = 0x2001, BUSY = 0x2019, NOT_READY = 0xA102, ALREADY_OPEN = 0x201E;
+const OP = {
+  GetDeviceInfo: 0x1001, OpenSession: 0x1002, CloseSession: 0x1003,
+  SetProp: 0x9110, SetRemoteMode: 0x9114, SetEventMode: 0x9115, GetEvent: 0x9116,
+  KeepDeviceOn: 0x911D, ReleaseOn: 0x9128, ReleaseOff: 0x9129,
+  GetViewFinderData: 0x9153, DoAf: 0x9154, AfCancel: 0x9160
+};
+const PROP = { CaptureDestination: 0xD11C, EvfOutput: 0xD1B0, EvfMode: 0xD1B1 };
+
+class UserError extends Error {}
+
+class Ptp {
+  constructor(dev) { this.dev = dev; this.tid = 0; this.queue = Promise.resolve(); this.rest = null; }
+
+  async open() {
+    const d = this.dev;
+    await d.open();
+    if (!d.configuration) await d.selectConfiguration(1);
+    const itf = d.configuration.interfaces.find(i => i.alternates.some(a => a.interfaceClass === 6));
+    log('Interfaces:', d.configuration.interfaces.map(i => i.interfaceNumber + ':Klasse' + i.alternate.interfaceClass).join(' '));
+    if (!itf) throw new UserError('Die Kamera ist im falschen USB-Modus (vermutlich Webcam oder Laufwerk).\nStell im Kameramenü die USB-Verbindung auf „Foto-Import/Fernsteuerung“ und stecke das Kabel neu ein.');
+    const alt = itf.alternates.find(a => a.interfaceClass === 6);
+    const bulk = dir => alt.endpoints.find(e => e.type === 'bulk' && e.direction === dir);
+    this.itf = itf.interfaceNumber;
+    this.in = bulk('in'); this.out = bulk('out');
+    try { await d.claimInterface(this.itf); }
+    catch (e) {
+      log('claimInterface:', e.message);
+      throw new UserError('Eine andere App hält die Kamera gerade fest.\nSchließe Canon-, Galerie- und Dateien-Apps, stecke das Kabel neu ein und tippe wieder auf Verbinden.');
+    }
+  }
+
+  /* Setzt eine hängengebliebene PTP-Verbindung zurück (Klassenbefehl Device Reset) */
+  async recover() {
+    this.rest = null; this.tid = 0; this.queue = Promise.resolve();
+    try { await this.dev.close(); } catch {}
+    await sleep(300);
+    await this.open();
+    try { await this.dev.controlTransferOut({ requestType: 'class', recipient: 'interface', request: 0x66, value: 0, index: this.itf }); }
+    catch (e) { log('Device Reset:', e.message); }
+    for (const [dir, ep] of [['in', this.in], ['out', this.out]])
+      try { await this.dev.clearHalt(dir, ep.endpointNumber); } catch {}
+    await sleep(300);
+  }
+
+  async write(type, code, tid, payload) {
+    const buf = new Uint8Array(12 + payload.byteLength), v = new DataView(buf.buffer);
+    v.setUint32(0, buf.length, true); v.setUint16(4, type, true); v.setUint16(6, code, true); v.setUint32(8, tid, true);
+    buf.set(payload, 12);
+    const r = await this.dev.transferOut(this.out.endpointNumber, buf);
+    if (r.status !== 'ok') throw new Error('USB-Senden: ' + r.status);
+    if (buf.length % this.out.packetSize === 0) await this.dev.transferOut(this.out.endpointNumber, new Uint8Array(0));
+  }
+
+  async chunk() {
+    if (this.rest) { const c = this.rest; this.rest = null; return c; }
+    for (let empty = 0; empty < 20; empty++) {
+      const r = await this.dev.transferIn(this.in.endpointNumber, 256 * 1024);
+      if (r.status === 'stall') { await this.dev.clearHalt('in', this.in.endpointNumber); throw new Error('USB-Endpunkt blockiert'); }
+      if (r.data && r.data.byteLength) return new Uint8Array(r.data.buffer, r.data.byteOffset, r.data.byteLength);
+    }
+    throw new Error('Kamera antwortet leer');
+  }
+
+  async container() {
+    const parts = [await this.chunk()];
+    let have = parts[0].length;
+    const join = () => { if (parts.length > 1) { const all = new Uint8Array(have); let o = 0; for (const p of parts) { all.set(p, o); o += p.length; } parts.splice(0, parts.length, all); } return parts[0]; };
+    while (have < 12) { const c = await this.chunk(); parts.push(c); have += c.length; }
+    let b = join();
+    const len = new DataView(b.buffer, b.byteOffset).getUint32(0, true);
+    if (len < 12 || len > 64e6) throw new Error('Ungültige Antwortlänge ' + len);
+    while (have < len) { const c = await this.chunk(); parts.push(c); have += c.length; }
+    b = join();
+    if (have > len) this.rest = b.subarray(len);
+    const v = new DataView(b.buffer, b.byteOffset, len);
+    return { type: v.getUint16(4, true), code: v.getUint16(6, true), tid: v.getUint32(8, true), body: b.subarray(12, len) };
+  }
+
+  /* Befehle laufen streng nacheinander, damit sich Live-Bild und Tasten nicht überholen */
+  cmd(op, params = [], dataOut = null) {
+    const run = async () => {
+      const tid = this.tid++;
+      const p = new DataView(new ArrayBuffer(params.length * 4));
+      params.forEach((x, i) => p.setUint32(i * 4, x, true));
+      await this.write(1, op, tid, new Uint8Array(p.buffer));
+      if (dataOut) await this.write(2, op, tid, dataOut);
+      let data = null;
+      for (;;) {
+        const c = await this.container();
+        if (c.tid !== tid && !(op === OP.OpenSession)) { log('Alte Antwort übersprungen', hex(c.code)); continue; }
+        if (c.type === 2) data = c.body;
+        else if (c.type === 3) {
+          if (c.code !== OK && !(op === OP.GetViewFinderData && (c.code === BUSY || c.code === NOT_READY)))
+            log('Befehl', hex(op), params.map(hex).join(','), '->', hex(c.code));
+          return { rc: c.code, data };
+        }
+      }
+    };
+    const job = this.queue.then(run);
+    this.queue = job.catch(() => {});
+    return job;
+  }
+}
+
+const timeout = (p, ms) => Promise.race([p, sleep(ms).then(() => { throw new Error('Zeitüberschreitung'); })]);
+
+function parseDeviceInfo(b) {
+  const v = new DataView(b.buffer, b.byteOffset, b.byteLength); let o = 0;
+  const str = () => { const n = v.getUint8(o++); let s = ''; for (let i = 0; i < n; i++, o += 2) { const c = v.getUint16(o, true); if (c) s += String.fromCharCode(c); } return s; };
+  const arr = () => { const n = v.getUint32(o, true); o += 4; const a = []; for (let i = 0; i < n; i++, o += 2) a.push(v.getUint16(o, true)); return a; };
+  o = 8; str(); o += 2;
+  const ops = arr(); arr(); arr(); arr(); arr();
+  const maker = str(), model = str(), version = str();
+  return { ops: new Set(ops), maker, model, version };
+}
+
+/* ---------- Canon EOS ---------- */
+class Eos {
+  constructor(dev) { this.ptp = new Ptp(dev); this.props = new Map(); this.choices = new Map(); }
+  has(op) { return this.info.ops.has(op); }
+
+  async connect() {
+    const p = this.ptp;
+    await p.open();
+    let r;
+    try { r = await timeout(p.cmd(OP.GetDeviceInfo), 4000); if (r.rc !== OK || !r.data) throw new Error(hex(r.rc)); }
+    catch (e) {
+      log('Erster Versuch:', e.message, '- setze Verbindung zurück');
+      await p.recover();
+      r = await timeout(p.cmd(OP.GetDeviceInfo), 6000);
+      if (r.rc !== OK || !r.data) throw new Error('GetDeviceInfo ' + hex(r.rc));
+    }
+    this.info = parseDeviceInfo(r.data);
+    log('Kamera:', this.info.maker, '|', this.info.model, '|', this.info.version);
+    log('Befehle:', [...this.info.ops].map(x => x.toString(16)).join(' '));
+    if (!this.has(OP.GetViewFinderData) || !this.has(OP.SetRemoteMode))
+      throw new UserError((this.info.model || 'Diese Kamera') + ' bietet über USB kein Live-Bild an. Das können nur EOS-Modelle und einige neuere PowerShots.');
+
+    p.tid = 0;
+    r = await p.cmd(OP.OpenSession, [1]);
+    if (r.rc === ALREADY_OPEN) { await p.cmd(OP.CloseSession); p.tid = 0; r = await p.cmd(OP.OpenSession, [1]); }
+    if (r.rc !== OK) throw new Error('OpenSession ' + hex(r.rc));
+    p.tid = 1;
+
+    const m = this.info.model;
+    this.compact = /^Canon (EOS M|PowerShot (SX|G)|Digital IXUS)/.test(m) && this.has(OP.ReleaseOn);
+    let mode = this.compact ? 0x15 : 1;
+    if (/SX540 HS|G5 X$/.test(m)) mode = 0x11;
+    if (/EOS M6 Mark II/.test(m)) mode = 1;
+    if (!/SX600 HS/.test(m)) await this.must(OP.SetRemoteMode, [mode]);
+    await this.must(OP.SetEventMode, [1]);
+
+    for (let i = 0; i < 12 && !this.props.has(PROP.EvfOutput); i++) { await this.events(); await sleep(50); }
+    log('EVF vorher:', this.props.get(PROP.EvfOutput), 'Speicherziel:', this.props.get(PROP.CaptureDestination));
+
+    /* Fotos sollen auf der Speicherkarte landen, nicht auf einem PC warten */
+    if (this.props.get(PROP.CaptureDestination) === 4) {
+      const card = (this.choices.get(PROP.CaptureDestination) || [2]).find(x => x !== 4);
+      if (card !== undefined) await this.set(PROP.CaptureDestination, card);
+    }
+    this.evfBefore = this.props.get(PROP.EvfOutput);
+    if (this.props.get(PROP.EvfMode) !== 1) await this.set(PROP.EvfMode, 1);
+    let rc;
+    /* 3 = Kameradisplay und USB zugleich; kann die Kamera das nicht, nur USB (2) */
+    for (let i = 0; i < 20; i++) { rc = await this.set(PROP.EvfOutput, 3); if (rc !== BUSY) break; await this.events(); await sleep(100); }
+    if (rc !== OK) rc = await this.set(PROP.EvfOutput, 2);
+    if (rc !== OK) throw new Error('Live-Bild einschalten: ' + hex(rc));
+    this.lastPing = Date.now();
+  }
+
+  async must(op, params) {
+    let r;
+    for (let i = 0; i < 20; i++) { r = await this.ptp.cmd(op, params); if (r.rc !== BUSY) break; await sleep(100); }
+    if (r.rc !== OK) throw new Error('Befehl ' + hex(op) + ': ' + hex(r.rc));
+  }
+
+  async set(prop, value) {
+    const d = new DataView(new ArrayBuffer(12));
+    d.setUint32(0, 12, true); d.setUint32(4, prop, true); d.setUint32(8, value, true);
+    const { rc } = await this.ptp.cmd(OP.SetProp, [], new Uint8Array(d.buffer));
+    if (rc === OK) this.props.set(prop, value);
+    return rc;
+  }
+
+  async events() {
+    const { rc, data } = await this.ptp.cmd(OP.GetEvent);
+    if (rc !== OK || !data) return;
+    const v = new DataView(data.buffer, data.byteOffset, data.byteLength);
+    for (let o = 0; o + 8 <= data.length;) {
+      const len = v.getUint32(o, true), type = v.getUint32(o + 4, true);
+      if (len < 8 || o + len > data.length) break;
+      if (type === 0xC189 && len >= 16) this.props.set(v.getUint32(o + 8, true), v.getUint32(o + 12, true));
+      else if (type === 0xC18A && len >= 20) {
+        const n = Math.min(v.getUint32(o + 16, true), (len - 20) >> 2), a = [];
+        for (let i = 0; i < n; i++) a.push(v.getUint32(o + 20 + i * 4, true));
+        this.choices.set(v.getUint32(o + 8, true), a);
+      }
+      o += len;
+    }
+  }
+
+  /* Liefert ein JPEG oder null, wenn die Kamera noch nicht so weit ist */
+  async frame() {
+    const { rc, data } = await this.ptp.cmd(OP.GetViewFinderData, [0x00200000, 0, 0]);
+    if (rc === BUSY || rc === NOT_READY) return null;
+    if (rc !== OK) throw new Error('Live-Bild: ' + hex(rc));
+    if (!data) return null;
+    const v = new DataView(data.buffer, data.byteOffset, data.byteLength);
+    for (let o = 0; o + 8 <= data.length;) {
+      let len = v.getUint32(o, true); const type = v.getUint32(o + 4, true);
+      if (len < 8) break;
+      len = Math.min(len, data.length - o);
+      if ((type === 1 || type === 9 || type === 11) && data[o + 8] === 0xFF && data[o + 9] === 0xD8) return data.subarray(o + 8, o + len);
+      o += len;
+    }
+    return null;
+  }
+
+  async keepAlive() {
+    if (Date.now() - this.lastPing < 10000) return;
+    this.lastPing = Date.now();
+    if (this.has(OP.KeepDeviceOn)) await this.ptp.cmd(OP.KeepDeviceOn);
+  }
+
+  async focus() {
+    if (!this.has(OP.DoAf)) throw new UserError('Fokussieren per USB kann diese Kamera nicht.');
+    const { rc } = await this.ptp.cmd(OP.DoAf);
+    if (rc !== OK) throw new UserError('Autofokus nicht möglich. Steht das Objektiv auf AF?');
+    await sleep(1500);
+    if (this.has(OP.AfCancel)) await this.ptp.cmd(OP.AfCancel);
+  }
+
+  async shoot() {
+    if (!this.has(OP.ReleaseOn)) throw new UserError('Auslösen per USB kann diese Kamera nicht.');
+    const c = (op, ...a) => this.ptp.cmd(op, a);
+    if (this.compact) {
+      const { rc } = await c(OP.ReleaseOn, 3, 0);
+      await sleep(600);
+      await c(OP.ReleaseOff, 3);
+      if (rc !== OK) throw new UserError('Die Kamera hat nicht ausgelöst.');
+      return;
+    }
+    let half = await c(OP.ReleaseOn, 1, 0), full = null;
+    if (half.rc === OK) {
+      await sleep(500); await this.events();
+      full = await c(OP.ReleaseOn, 2, 0);
+      if (full.rc === OK) await c(OP.ReleaseOff, 2);
+    }
+    await c(OP.ReleaseOff, 1);
+    if (!full || full.rc !== OK) throw new UserError('Nicht ausgelöst. Fokus nicht gefunden oder keine Speicherkarte?');
+  }
+
+  async close() {
+    try {
+      await timeout((async () => {
+        await this.set(PROP.EvfOutput, this.compact ? 0 : (this.evfBefore ?? 0));
+        await this.events();
+        await this.ptp.cmd(OP.SetRemoteMode, [0]);
+        await this.ptp.cmd(OP.SetEventMode, [0]);
+        await this.ptp.cmd(OP.CloseSession);
+      })(), 3000);
+    } catch (e) { log('Beenden:', e.message); }
+    try { await this.ptp.dev.close(); } catch {}
+  }
+}
+
+/* ---------- Tally aus der Liedertafel ----------
+   /events meldet Änderungen sofort. Zusätzlich wird jede Sekunde /state.json abgefragt, damit ein
+   WLAN-Abriss schnell auffällt und nie ein veralteter Zustand stehen bleibt. */
+const tally = {
+  base: '', input: null, snap: null, online: false, run: 0, onchange() {},
+
+  parse(text) {
+    let t = text.trim(); if (!t) return null;
+    if (!/^[a-z]+:\/\//i.test(t)) t = 'http://' + t;
+    let u; try { u = new URL(t); } catch { return null; }
+    if (!/^https?:$/.test(u.protocol)) return null;
+    if (!u.port && u.protocol === 'http:') u.port = '8090';
+    const m = /^#\/eingang\/(\d+)/.exec(u.hash);
+    return { base: u.origin, input: m ? +m[1] : null };
+  },
+  fetch(path, signal) {
+    const o = { signal, cache: 'no-store', credentials: 'omit' };
+    if (!/\/\/(localhost|127\.)/.test(this.base)) o.targetAddressSpace = 'local';   // erlaubt http im WLAN nach Rückfrage
+    return fetch(this.base + path, o).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r; });
+  },
+  take(snap, fresh) {
+    if (!snap || !Array.isArray(snap.inputs) || !snap.atem) return;
+    if (!fresh && this.snap && snap.updatedAt < this.snap.updatedAt) return;
+    this.snap = snap; this.online = true; this.onchange();
+  },
+  down(why) { if (this.online) log('Tally weg:', why); this.online = false; this.onchange(); },
+
+  start(base) {
+    this.stop(); this.base = base; if (!base) return;
+    const run = this.run; log('Tally:', base);
+    this.stream(run); this.poll(run);
+  },
+  stop() { this.run++; this.ctl?.abort(); this.online = false; this.snap = null; },
+
+  async stream(run) {
+    while (run === this.run) {
+      const ctl = this.ctl = new AbortController();
+      try {
+        const rd = (await this.fetch('/events', ctl.signal)).body.pipeThrough(new TextDecoderStream()).getReader();
+        let buf = '', first = true;
+        for (;;) {
+          const { value, done } = await rd.read();
+          if (done) throw new Error('Strom beendet');
+          if (run !== this.run) return;
+          buf += value;
+          for (let i; (i = buf.indexOf('\n\n')) >= 0; buf = buf.slice(i + 2)) {
+            const d = buf.slice(0, i).split('\n').filter(l => l.startsWith('data:')).map(l => l.slice(5)).join('\n');
+            if (d) { this.take(JSON.parse(d), first); first = false; }
+          }
+        }
+      } catch (e) { if (run === this.run) { this.error = e.message; if (!/abort/i.test(e.name)) this.down(e.message); } }
+      await sleep(1500);
+    }
+  },
+  async poll(run) {
+    let fails = 0;
+    await sleep(2500);
+    while (run === this.run) {
+      try {
+        const s = await (await this.fetch('/state.json', AbortSignal.timeout(2000))).json();
+        if (run !== this.run) return;
+        fails = 0; this.take(s, false);
+      } catch (e) {
+        if (run === this.run && ++fails === 2) { this.down(e.message); this.ctl?.abort(); }
+      }
+      await sleep(1000);
+    }
+  },
+
+  state() {
+    if (!this.base || this.input === null) return null;
+    if (!this.online) return { cls: 'off', text: 'Tally getrennt' };
+    if (!this.snap.atem.connected) return { cls: 'off', text: 'ATEM getrennt' };
+    const i = this.snap.inputs.find(x => x.id === this.input);
+    if (!i) return { cls: 'off', text: 'Eingang ' + this.input + ' fehlt' };
+    return i.program ? { cls: 'program', text: 'LIVE' } : i.preview ? { cls: 'preview', text: 'VORSCHAU' } : { cls: 'idle', text: 'Frei' };
+  }
+};
+
+/* ---------- Oberfläche ---------- */
+let cam = null, running = false, wake = null, frames = 0, fpsTimer = 0, hintTimer = 0;
+const cv = $('cv'), ctx = cv.getContext('2d', { alpha: false });
+
+function showMsg(t) { $('msg').textContent = t || ''; $('msg').hidden = !t; }
+function hint(t, ms = 0) {
+  clearTimeout(hintTimer);
+  $('hint').firstElementChild.textContent = t || ''; $('hint').hidden = !t;
+  if (t && ms) hintTimer = setTimeout(() => hint(''), ms);
+}
+function layout() {
+  const v = $('view'), a = cv.width / cv.height; if (!v.clientWidth) return;
+  const rim = tally.state() ? 24 : 0;   // Platz für den Tally-Rahmen, damit er nichts vom Bild verdeckt
+  const w = Math.min(v.clientWidth - rim, (v.clientHeight - rim) * a);
+  $('stage').style.width = w + 'px'; $('stage').style.height = w / a + 'px';
+}
+new ResizeObserver(layout).observe($('view'));
+
+async function keepAwake() { try { wake = await navigator.wakeLock?.request('screen'); } catch {} }
+document.addEventListener('visibilitychange', () => { if (!document.hidden && running) keepAwake(); });
+
+let decoding = false;
+async function draw(jpeg) {
+  if (decoding) return;              // lieber ein Bild auslassen als Verzögerung aufbauen
+  decoding = true;
+  try {
+    const bmp = await createImageBitmap(new Blob([jpeg], { type: 'image/jpeg' }));
+    if (cv.width !== bmp.width || cv.height !== bmp.height) { cv.width = bmp.width; cv.height = bmp.height; log('Bildgröße', bmp.width + 'x' + bmp.height); layout(); }
+    ctx.drawImage(bmp, 0, 0); bmp.close(); frames++;
+  } catch (e) { log('Bild defekt:', e.message); }
+  finally { decoding = false; }
+}
+
+async function loop(c) {
+  let wait = 0, errors = 0, since = Date.now(), waiting = true, seen = false, n = 0;
+  hint('Warte auf Live-Bild …');
+  while (running && cam === c) {
+    if (document.hidden) { await sleep(300); await c.keepAlive(); continue; }
+    try {
+      if (wait || n++ % 5 === 0) await c.events();
+      await c.keepAlive();
+      const jpeg = await c.frame();
+      errors = 0;
+      if (jpeg) {
+        draw(jpeg); seen = true;
+        if (waiting) { waiting = false; hint(''); }
+        wait = 0; since = Date.now();
+      } else {
+        wait = Math.min(wait + 5, 60); await sleep(wait);
+        if (!seen && Date.now() - since > 4000 && c.props.get(PROP.EvfOutput) !== 2) { log('Kein Bild mit Ausgabe 3, nur USB'); await c.set(PROP.EvfOutput, 2); }
+        if (!waiting && Date.now() - since > 3000) { waiting = true; hint('Warte auf Live-Bild …'); }
+        if (Date.now() - since > 8000) hint('Noch kein Bild. Verlasse an der Kamera Menü und Wiedergabe und erlaube Livebild-Aufnahmen.');
+      }
+    } catch (e) {
+      if (!running) return;
+      log('Schleife:', e.message);
+      if (!c.ptp.dev.opened || ++errors > 10) { await stop('Die Verbindung zur Kamera ist abgebrochen.\nPrüfe Kabel und Akku und verbinde neu.'); return; }
+      await sleep(200);
+    }
+  }
+}
+
+async function start() {
+  showMsg(''); $('connect').disabled = true; $('connect').textContent = 'Verbinde …';
+  let c;
+  try {
+    const known = (await navigator.usb.getDevices()).filter(d => d.vendorId === 0x04A9);
+    const dev = known[0] || await navigator.usb.requestDevice({ filters: [{ vendorId: 0x04A9 }] });
+    log('USB:', dev.productName, hex(dev.vendorId) + ':' + hex(dev.productId));
+    c = new Eos(dev);
+    await c.connect();
+    cam = c; running = true; frames = 0;
+    $('name').textContent = c.info.model; $('fps').textContent = '';
+    $('start').hidden = true; $('live').hidden = false;
+    fpsTimer = setInterval(() => { $('fps').textContent = frames + ' Bilder/s'; frames = 0; }, 1000);
+    layout(); keepAwake(); loop(c);
+  } catch (e) {
+    log('Verbinden:', e.name, e.message);
+    if (c) { if (c.info) await c.close(); else try { await c.ptp.dev.close(); } catch {} }
+    showMsg(e.name === 'NotFoundError'
+      ? 'Keine Kamera ausgewählt. War die Liste leer, prüfe: Kamera an, WLAN an der Kamera aus, Kabel überträgt Daten (nicht nur Strom).'
+      : e instanceof UserError ? e.message
+      : 'Verbindung fehlgeschlagen (' + e.message + ').\nKamera aus- und einschalten, Kabel neu einstecken, noch einmal versuchen.');
+  } finally { $('connect').disabled = false; $('connect').textContent = 'Verbinden'; }
+}
+
+async function stop(message) {
+  const c = cam; if (!c) return;
+  cam = null; running = false; clearInterval(fpsTimer); hint('');
+  $('live').hidden = true; $('start').hidden = false; showMsg(message);
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  try { await wake?.release(); } catch {}
+  $('connect').disabled = true;
+  await c.close();
+  $('connect').disabled = false;
+}
+
+async function action(btn, text, done, fn) {
+  btn.disabled = true; hint(text);
+  try { await fn(); hint(done, 1500); }
+  catch (e) { log('Aktion:', e.message); if (running) hint(e instanceof UserError ? e.message : 'Hat nicht geklappt: ' + e.message, 4000); }
+  finally { btn.disabled = false; }
+}
+
+$('connect').onclick = start;
+$('bOff').onclick = () => stop('');
+$('bGrid').onclick = e => { const g = $('grid'); g.hidden = !g.hidden; e.currentTarget.setAttribute('aria-pressed', !g.hidden); };
+$('bAf').onclick = e => action(e.currentTarget, 'Fokussiere …', '', () => cam.focus());
+$('shoot').onclick = e => tally.state()?.cls === 'program'
+  ? hint('Auf Sendung: Auslöser gesperrt, ein Foto würde das Bild unterbrechen.', 3000)
+  : action(e.currentTarget, 'Löse aus …', 'Ausgelöst', () => cam.shoot());
+$('bFull').onclick = async () => {
+  if (document.fullscreenElement) return document.exitFullscreen();
+  try { await $('live').requestFullscreen({ navigationUI: 'hide' }); await screen.orientation.lock('landscape'); } catch {}
+};
+$('diag').onclick = async e => {
+  const b = e.currentTarget;
+  try { await navigator.clipboard.writeText([navigator.userAgent, ...logLines].join('\n')); b.textContent = 'Kopiert'; }
+  catch { b.textContent = 'Kopieren nicht möglich'; }
+  setTimeout(() => b.textContent = 'Diagnose kopieren', 2000);
+};
+
+/* Tally-Anzeige und Einrichtung */
+const save = () => { try { localStorage.setItem('tally', JSON.stringify({ base: tally.base, input: tally.input })); } catch {} };
+let hadTally = false;
+function showTally() {
+  const st = tally.state(), v = $('view');
+  v.className = st ? 't ' + st.cls : '';
+  $('tally').hidden = !st; if (st) $('tally').textContent = st.text;
+  if (!!st !== hadTally) { hadTally = !!st; layout(); }
+  const own = tally.snap?.inputs.find(i => i.id === tally.input);
+  $('tSum').textContent = !tally.base ? 'Nicht eingerichtet' : tally.input === null ? 'Kamera noch nicht gewählt'
+    : (own ? own.longName : 'Eingang ' + tally.input) + ' · ' + st.text;
+  if ($('tDlg').open) showInputs();
+}
+tally.onchange = showTally;
+function showInputs() {
+  const s = tally.snap;
+  if (tally.base) $('tInfo').textContent = tally.online
+    ? (s.inputs.length ? 'Welcher Eingang ist deine Kamera?' : 'Verbunden, aber der ATEM meldet noch keine Eingänge.')
+    : searching ? 'Suche … Fragt Chrome nach Geräten im lokalen Netzwerk: zulassen.'
+    : 'Keine Verbindung. Prüfe:\n1. Ist das Handy im selben WLAN wie der Computer?\n2. Ist die Tally-Website in der Liedertafel eingeschaltet?\n3. Hat die Liedertafel die Freigabe für den Kamera-Monitor?';
+  else $('tInfo').textContent = 'Steht in der Liedertafel unter Einstellungen, wenn die Tally-Website eingeschaltet ist.';
+  $('tList').replaceChildren(...(tally.online ? s.inputs : []).map(i => {
+    const b = document.createElement('button'); b.type = 'button';
+    b.textContent = i.shortName === i.longName ? i.longName : i.shortName + ' · ' + i.longName;
+    b.setAttribute('aria-pressed', i.id === tally.input);
+    b.onclick = () => { tally.input = i.id; save(); showTally(); };
+    return b;
+  }));
+}
+let searching = false, searchTimer = 0;
+function openTally() { $('tAddr').value = tally.base.replace(/^http:\/\//, ''); showInputs(); $('tDlg').showModal(); }
+$('tOpen').onclick = $('tally').onclick = openTally;
+$('tClose').onclick = () => $('tDlg').close();
+$('tOff').onclick = () => { tally.stop(); tally.base = ''; tally.input = null; save(); showTally(); $('tDlg').close(); };
+$('tForm').onsubmit = e => {
+  e.preventDefault(); $('tAddr').blur();
+  const a = tally.parse($('tAddr').value);
+  if (!a) { $('tInfo').textContent = 'Das ist keine gültige Adresse. Beispiel: 192.168.1.50:8090'; return; }
+  if (a.base !== tally.base) tally.input = null;
+  if (a.input !== null) tally.input = a.input;
+  searching = true; clearTimeout(searchTimer); searchTimer = setTimeout(() => { searching = false; showTally(); }, 8000);
+  tally.start(a.base); save(); showTally();
+};
+window.addEventListener('offline', () => tally.base && tally.down('WLAN aus'));
+try { const t = JSON.parse(localStorage.getItem('tally')); if (t?.base) { tally.input = t.input; tally.start(t.base); } } catch {}
+showTally();
+
+if (!navigator.usb) {
+  $('connect').disabled = true;
+  showMsg(!window.isSecureContext
+    ? 'Die Seite muss über https:// geöffnet werden, z. B. über GitHub Pages. Als lokale Datei gibt Chrome den USB-Anschluss nicht frei.'
+    : 'Dieser Browser kann nicht auf USB zugreifen. Öffne die Seite in Chrome auf einem Android-Handy. Auf dem iPhone geht es nicht.');
+} else navigator.usb.addEventListener('disconnect', e => { if (cam && e.device === cam.ptp.dev) stop('Die Kamera wurde getrennt.'); });
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(e => log('Offline-Modus:', e.message));
+</script>
+</body>
+</html>
