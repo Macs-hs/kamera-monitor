@@ -34,7 +34,7 @@ canvas{width:100%;height:100%;display:block}
   background:
   linear-gradient(90deg,transparent calc(33.333% - 1px),#fff9 calc(33.333% - 1px),#fff9 33.333%,transparent 33.333%,transparent calc(66.666% - 1px),#fff9 calc(66.666% - 1px),#fff9 66.666%,transparent 66.666%),
   linear-gradient(transparent calc(33.333% - 1px),#fff9 calc(33.333% - 1px),#fff9 33.333%,transparent 33.333%,transparent calc(66.666% - 1px),#fff9 calc(66.666% - 1px),#fff9 66.666%,transparent 66.666%)}
-#hint{position:absolute;z-index:4;left:16px;right:16px;top:68px;text-align:center;pointer-events:none}
+#hint{position:absolute;z-index:4;left:16px;right:16px;top:124px;text-align:center;pointer-events:none}
 #hint span{display:inline-block;background:#000c;padding:8px 14px;border-radius:10px}
 #info{display:flex;justify-content:space-between;gap:12px;font-size:14px;color:var(--mute);background:var(--bg);
   padding:max(10px,env(safe-area-inset-top)) 16px 10px;font-variant-numeric:tabular-nums}
@@ -75,18 +75,24 @@ dialog input{width:100%;min-height:52px;font:inherit;font-size:18px;color:inheri
 #fixL{left:18%;width:7%}#fixR{right:18%;width:7%}
 #line{left:27%;width:46%}
 #deg{position:absolute;left:50%;top:calc(50% + 14px);transform:translateX(-50%);font-weight:700;font-size:16px;font-variant-numeric:tabular-nums;white-space:nowrap}
-#zero{position:absolute;z-index:3;right:20px;top:64px;min-height:44px;padding:0 16px;border-radius:12px;background:var(--line);font-size:14px}
-#live.clean #zero{display:none}
+#zero{position:absolute;z-index:3;right:20px;top:72px;min-height:44px;padding:0 16px;border-radius:12px;background:var(--line);font-size:14px}
+#live.clean #zero,#live.clean #full{display:none}
+#full{position:absolute;z-index:3;right:20px;top:20px;min-height:44px;padding:0 14px;border-radius:12px;background:#0b0c0de0;border:1.5px solid #fff6;font-size:14px;display:flex;align-items:center;gap:8px}
+#full svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #exp{position:absolute;z-index:3;left:12px;right:12px;bottom:12px;background:#0b0c0de8;padding:10px 12px;display:grid;gap:8px;border-radius:14px}
 .ctl{display:grid;grid-template-columns:62px 52px 1fr 52px;align-items:center;gap:6px}
 .ctl span{font-size:14px;color:var(--mute)}
 .ctl button{height:48px;border-radius:10px;background:var(--line);font-size:24px;line-height:1}
 .ctl select{height:48px;width:100%;min-width:0;font:inherit;font-weight:650;color:inherit;background:var(--panel);border:1.5px solid var(--line);border-radius:10px;text-align:center;text-align-last:center;appearance:none;opacity:1}
 .ctl select:disabled{color:var(--mute);border-color:transparent}
+#exp #isoAuto{font-size:15px;font-weight:650}
+#isoAuto[aria-pressed=true]{background:#fff!important;color:#111}
+.ctl.iso{grid-template-columns:62px 52px 1fr 52px 64px}
 #expNote{font-size:13px;color:var(--mute)}
 @media (orientation:landscape){
   #exp{grid-template-columns:repeat(3,1fr);gap:4px 14px}
   .ctl{grid-template-columns:44px 1fr 44px}.ctl span{grid-column:1/-1;line-height:1}
+  .ctl.iso{grid-template-columns:44px 1fr 44px 56px}#exp{grid-template-columns:1fr 1fr 1.35fr!important}
   .ctl button,.ctl select{height:44px}
   #expNote{grid-column:1/-1}
   #live{flex-direction:row}
@@ -97,7 +103,7 @@ dialog input{width:100%;min-height:52px;font:inherit;font-size:18px;color:inheri
   .tool{min-height:50px;width:58px;gap:2px}
   .tool svg{width:22px;height:22px}
   #shoot{width:58px;height:58px}
-  #hint{top:60px}
+  #hint{top:48px;left:140px;right:150px}
   #tally{min-height:36px;padding:2px 16px 4px;font-size:16px}
 }
 </style>
@@ -122,6 +128,7 @@ dialog input{width:100%;min-height:52px;font:inherit;font-size:18px;color:inheri
   <div id="view">
     <div id="stage"><canvas id="cv"></canvas><canvas id="peak" hidden></canvas><div id="grid" hidden></div>
       <div id="level" hidden><i id="fixL"></i><i id="line"></i><i id="fixR"></i><span id="deg"></span></div></div>
+    <button id="full"><svg viewBox="0 0 24 24"><path d="M9 4H4v5M15 4h5v5M20 15v5h-5M4 15v5h5"/></svg>Vollbild</button>
     <button id="zero" hidden>Waage nullen</button>
     <div id="exp" hidden></div>
     <button id="tally" hidden></button>
@@ -456,7 +463,7 @@ class DemoCam {
     this.cv = Object.assign(document.createElement('canvas'), { width: 960, height: 640 });
     const range = (prop, a, b) => Object.keys(NAMES[prop]).map(Number).filter(x => x >= a && x <= b && [0, 3, 5].includes(x & 7));
     this.props = new Map([[PROP.Shutter, 0x65], [PROP.Aperture, 0x20], [PROP.Iso, 0x60], [PROP.EvfOutput, 2]]);
-    this.choices = new Map([[PROP.Shutter, range(PROP.Shutter, 0x38, 0x98)], [PROP.Aperture, range(PROP.Aperture, 0x20, 0x50)], [PROP.Iso, range(PROP.Iso, 0x48, 0x80)]]);
+    this.choices = new Map([[PROP.Shutter, range(PROP.Shutter, 0x38, 0x98)], [PROP.Aperture, range(PROP.Aperture, 0x20, 0x50)], [PROP.Iso, [0, ...range(PROP.Iso, 0x48, 0x80)]]]);
   }
   async connect() {} async events() {} async keepAlive() {} async close() {}
   async focus() { await sleep(800); } async shoot() { await sleep(400); }
@@ -465,7 +472,7 @@ class DemoCam {
     await sleep(33);
     const g = this.cv.getContext('2d'), t = (performance.now() - this.t0) / 1000, p = x => this.props.get(x);
     /* Helligkeit folgt den Werten: 8 Codeschritte sind eine Blendenstufe */
-    const ev = ((p(PROP.Iso) - 0x60) - (p(PROP.Aperture) - 0x20) - (p(PROP.Shutter) - 0x65)) / 8;
+    const ev = p(PROP.Iso) ? ((p(PROP.Iso) - 0x60) - (p(PROP.Aperture) - 0x20) - (p(PROP.Shutter) - 0x65)) / 8 : 0;
     g.fillStyle = '#5b5348'; g.fillRect(0, 0, 960, 640);
     g.fillStyle = '#3a342d'; g.fillRect(0, 470, 960, 170);
     const far = 4 + 4 * Math.sin(t * .8), blur = n => { g.filter = n > .4 ? `blur(${n.toFixed(1)}px)` : 'none'; };
@@ -648,7 +655,7 @@ async function loop(c) {
       errors = 0;
       if (jpeg) {
         draw(jpeg);
-        if (waiting) { const first = !seen; waiting = false; hint(first ? 'Tippe aufs Bild für Vollbild ohne Menü' : '', first ? 3500 : 0); }
+        if (waiting) { waiting = false; hint(''); }
         seen = true;
         wait = 0; since = Date.now();
       } else {
@@ -763,14 +770,21 @@ $('zero').onclick = () => { if (roll === null) return; prefs.zero = roll; savePr
 const wanted = new Map(); let sending = false;
 const rows = [[PROP.Shutter, 'Zeit'], [PROP.Aperture, 'Blende'], [PROP.Iso, 'ISO']].map(([prop, name]) => {
   const d = document.createElement('div'); d.className = 'ctl';
-  d.innerHTML = `<span>${name}</span><button aria-label="${name}: vorheriger Wert">−</button><select aria-label="${name}"></select><button aria-label="${name}: nächster Wert">+</button>`;
+  d.innerHTML = `<span>${name}</span><button aria-label="${name}: vorheriger Wert">−</button><select aria-label="${name}"></select><button aria-label="${name}: nächster Wert">+</button>${prop === PROP.Iso ? '<button id="isoAuto" aria-pressed="false">Auto</button>' : ''}`;
+  if (prop === PROP.Iso) d.classList.add('iso');
   const [minus, plus] = d.querySelectorAll('button'), sel = d.querySelector('select');
   minus.onclick = () => step(-1); plus.onclick = () => step(1); sel.onchange = () => change(prop, +sel.value);
   function step(n) { const i = sel.selectedIndex + n; if (i >= 0 && i < sel.options.length) { sel.selectedIndex = i; change(prop, +sel.value); } }
   $('exp').append(d);
   return { prop, minus, plus, sel, key: '' };
 });
+/* Auto an; noch ein Tipp: zurück zum letzten festen Wert */
+$('isoAuto').onclick = () => {
+  const list = [...rows[2].sel.options].map(o => +o.value).filter(Boolean);
+  change(PROP.Iso, +rows[2].sel.value ? 0 : lastIso || list.find(x => x === 0x60) || list[0]);
+};
 const note = document.createElement('p'); note.id = 'expNote'; $('exp').append(note);
+let lastIso = 0;
 function showExposure() {
   if (!cam) return;
   let locked = 0;
@@ -778,6 +792,8 @@ function showExposure() {
     const now = wanted.get(w.prop) ?? cam.props.get(w.prop), cur = now === undefined ? undefined : now & 0xFFFF;
     let list = (cam.choices.get(w.prop) || []).map(x => x & 0xFFFF);
     const free = list.length > 1; if (!free) locked++;
+    /* Auto anbieten, auch wenn die Kamera es nicht in ihrer Liste nennt */
+    if (w.prop === PROP.Iso && free) list = [0, ...list.filter(x => x)];
     if (cur !== undefined && !list.includes(cur)) list = [cur, ...list];
     const key = list.join();
     if (key !== w.key) { w.key = key; w.sel.replaceChildren(...list.map(x => new Option(label(w.prop, x), x))); }
@@ -785,6 +801,9 @@ function showExposure() {
     w.sel.disabled = !free;
     w.minus.disabled = !free || w.sel.selectedIndex <= 0; w.plus.disabled = !free || w.sel.selectedIndex >= w.sel.options.length - 1;
   }
+  const iso = rows[2], isoNow = iso.sel.value === '' ? undefined : +iso.sel.value;
+  if (isoNow) lastIso = isoNow;
+  $('isoAuto').disabled = iso.sel.disabled; $('isoAuto').setAttribute('aria-pressed', isoNow === 0);
   note.hidden = !locked; note.textContent = 'Gesperrte Werte bestimmt die Kamera selbst. Für alle drei stell das Moduswahlrad auf M.';
 }
 /* Bei schnellem Tippen geht nur der letzte Wert an die Kamera */
@@ -801,13 +820,17 @@ async function change(prop, value) {
 $('bExp').onclick = () => { const x = $('exp'); x.hidden = !x.hidden; $('bExp').setAttribute('aria-pressed', !x.hidden); showExposure(); };
 
 /* Tippen aufs Bild: Menü weg und Vollbild, noch einmal: Menü wieder da */
-$('view').onclick = async e => {
-  if (e.target.closest('button,#exp')) return;
-  const clean = $('live').classList.toggle('clean'); hint('');
-  if (clean && !document.fullscreenElement) {
-    try { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); } catch {}
-  }
-};
+async function setClean(on) {
+  $('live').classList.toggle('clean', on);
+  if (on) {
+    hint('Zum Zurückholen aufs Bild tippen', 2500);
+    if (!document.fullscreenElement) try { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); } catch {}
+  } else { hint(''); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); }
+}
+$('full').onclick = () => setClean(true);
+$('view').onclick = e => { if (!e.target.closest('button,#exp')) setClean(!$('live').classList.contains('clean')); };
+/* Vollbild per Wischgeste oder Esc verlassen: Menü auch zurückholen */
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) $('live').classList.remove('clean'); });
 $('demo').onclick = () => { showMsg(''); enter(new DemoCam()); };
 $('bAf').onclick = e => action(e.currentTarget, 'Fokussiere …', '', () => cam.focus());
 $('shoot').onclick = e => tally.state()?.cls === 'program'
