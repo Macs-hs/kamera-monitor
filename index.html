@@ -55,6 +55,15 @@ canvas{width:100%;height:100%;display:block}
 #tally{position:absolute;z-index:3;top:0;left:50%;transform:translateX(-50%);min-height:48px;max-width:70%;padding:6px 20px 8px;border-radius:0 0 14px 14px;
   background:var(--t);color:#fff;font-weight:750;font-size:20px;letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #view.off #tally{background:#ffd54f;color:#111}
+/* Zweiter Weg: die Tally-Seite selbst liegt hinter dem Bild, sichtbar bleibt nur ihr Rand */
+#tFrame{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none;background:#111}
+#mask{position:absolute;inset:14px;background:#000;pointer-events:none}
+#pick{position:absolute;z-index:6;top:0;left:0;right:0;height:60px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 12px 0 16px;background:var(--panel);font-size:15px;line-height:1.25}
+#pick button{min-height:46px;padding:0 20px;border-radius:12px;background:var(--red);font-weight:650;flex:none}
+#view.pick #tFrame{z-index:5;top:60px;height:calc(100% - 60px);pointer-events:auto}
+#view.pick :is(#full,#menu,#zero,#exp,#hint,#tPick){visibility:hidden}
+#tPick{position:absolute;z-index:3;left:20px;top:20px;min-height:44px;padding:0 14px;border-radius:12px;background:#0b0c0de0;border:1.5px solid #fff6;font-size:14px}
+#live.clean #tPick{display:none}
 .second{width:100%;min-height:52px;border:1.5px solid var(--line);border-radius:14px;padding:8px 16px;text-align:left;background:var(--panel)}
 .second small{display:block;color:var(--mute);font-size:14px}
 dialog{margin:auto;width:min(480px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;border:1px solid var(--line);border-radius:18px;background:var(--bg);color:var(--text);padding:22px}
@@ -108,6 +117,7 @@ dialog input{width:100%;min-height:52px;font:inherit;font-size:18px;color:inheri
   #bar{display:grid;grid-template-columns:58px 58px;align-content:space-evenly;justify-items:center;padding:4px max(4px,env(safe-area-inset-right)) 4px 4px}
   #shoot{order:1;grid-column:1/-1}#bExp,#bOff{order:2}
   #view{order:0}#bar{order:1}
+  #tPick{top:44px}
   .tool{min-height:50px;width:58px;gap:2px}
   .tool svg{width:22px;height:22px}
   #shoot{width:58px;height:58px}
@@ -134,9 +144,12 @@ dialog input{width:100%;min-height:52px;font:inherit;font-size:18px;color:inheri
 <section id="live" hidden>
   <div id="info"><span id="name"></span><span id="fps"></span></div>
   <div id="view">
+    <div id="mask" hidden></div>
     <div id="stage"><canvas id="cv"></canvas><canvas id="peak" hidden></canvas><div id="grid" hidden></div>
       <div id="af"></div>
       <div id="level" hidden><i id="fixL"></i><i id="line"></i><i id="fixR"></i><span id="deg"></span></div></div>
+    <div id="pick" hidden><span>Tippe deine Kamera an. Wird die Fläche farbig oder grau, tippe auf Fertig.</span><button id="pickOk">Fertig</button></div>
+    <button id="tPick" hidden>Tally wählen</button>
     <button id="full"><svg viewBox="0 0 24 24"><path d="M9 4H4v5M15 4h5v5M20 15v5h-5M4 15v5h5"/></svg>Vollbild</button>
     <button id="menu">Menü</button>
     <button id="zero" hidden>Waage nullen</button>
@@ -162,6 +175,8 @@ dialog input{width:100%;min-height:52px;font:inherit;font-size:18px;color:inheri
     <input id="tAddr" placeholder="192.168.1.50:8090" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false">
     <p id="tInfo" role="status"></p>
     <div id="tList"></div>
+    <button type="button" class="second" id="tDirect" hidden>Tally-Seite direkt einblenden<small>Geht auch ohne neue Version der Liedertafel</small></button>
+    <p></p>
     <button class="primary" id="tGo">Suchen</button>
   </form>
   <div class="row"><button class="link" id="tOff">Tally ausschalten</button><button class="link" id="tClose">Fertig</button></div>
@@ -538,7 +553,7 @@ class DemoCam {
    /events meldet Änderungen sofort. Zusätzlich wird jede Sekunde /state.json abgefragt, damit ein
    WLAN-Abriss schnell auffällt und nie ein veralteter Zustand stehen bleibt. */
 const tally = {
-  base: '', input: null, snap: null, online: false, run: 0, onchange() {},
+  base: '', input: null, frame: false, snap: null, online: false, run: 0, onchange() {},
 
   parse(text) {
     let t = text.trim(); if (!t) return null;
@@ -604,6 +619,7 @@ const tally = {
   },
 
   state() {
+    if (this.frame) return null;
     if (cam instanceof DemoCam && !this.base) return [{ cls: 'idle', text: 'Frei' }, { cls: 'preview', text: 'VORSCHAU' }, { cls: 'program', text: 'LIVE' }][Math.floor(Date.now() / 4000) % 3];
     if (!this.base || this.input === null) return null;
     if (!this.online) return { cls: 'off', text: 'Tally getrennt' };
@@ -626,7 +642,7 @@ function hint(t, ms = 0) {
 }
 function layout() {
   const v = $('view'), a = cv.width / cv.height; if (!v.clientWidth) return;
-  const rim = tally.state() ? 24 : 0;   // Platz für den Tally-Rahmen, damit er nichts vom Bild verdeckt
+  const rim = tally.frame ? 28 : tally.state() ? 24 : 0;   // Platz für den Tally-Rahmen, damit er nichts vom Bild verdeckt
   const w = Math.min(v.clientWidth - rim, (v.clientHeight - rim) * a);
   $('stage').style.width = w + 'px'; $('stage').style.height = w / a + 'px';
 }
@@ -727,6 +743,7 @@ function enter(c) {
   $('name').textContent = c.info.model; $('fps').textContent = '';
   $('start').hidden = true; $('live').hidden = false; $('live').classList.remove('clean');
   fpsTimer = setInterval(() => { $('fps').textContent = frames + ' Bilder/s'; frames = 0; if (c instanceof DemoCam) showTally(); }, 1000);
+  if (tally.frame) frameOn();
   showTally(); showExposure(); layout(); keepAwake(); if (prefs.level) levelOn();
   loop(c);
 }
@@ -922,7 +939,10 @@ $('view').onclick = e => {
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) $('live').classList.remove('clean'); });
 $('demo').onclick = () => { showMsg(''); enter(new DemoCam()); };
 $('bAf').onclick = e => action(e.currentTarget, 'Fokussiere …', '', () => cam.focus());
-$('shoot').onclick = e => tally.state()?.cls === 'program'
+let armed = 0;
+$('shoot').onclick = e => tally.frame && Date.now() - armed > 3000
+  ? (armed = Date.now(), hint('Bist du auf Sendung? Zum Auslösen noch einmal tippen.', 3000))
+  : tally.state()?.cls === 'program'
   ? hint('Auf Sendung: Auslöser gesperrt, ein Foto würde das Bild unterbrechen.', 3000)
   : action(e.currentTarget, 'Löse aus …', 'Ausgelöst', () => cam.shoot());
 $('diag').onclick = async e => {
@@ -933,25 +953,47 @@ $('diag').onclick = async e => {
 };
 
 /* Tally-Anzeige und Einrichtung */
-const save = () => { try { localStorage.setItem('tally', JSON.stringify({ base: tally.base, input: tally.input })); } catch {} };
-let hadTally = false;
+const save = () => { try { localStorage.setItem('tally', JSON.stringify({ base: tally.base, input: tally.input, frame: tally.frame })); } catch {} };
+let hadTally = false, picking = false;
+/* Die Seite lässt sich nicht auslesen, nur anzeigen. Ein Tipp auf den Eingang ist jedes Mal nötig,
+   weil die Tally-Seite sonst ihren abgedunkelten Startbildschirm zeigt. */
+function frameOn() {
+  let f = $('tFrame');
+  if (f && f.dataset.base !== tally.base) { f.remove(); f = null; }
+  if (!f) {
+    f = document.createElement('iframe'); f.id = 'tFrame'; f.title = 'Tally-Seite'; f.dataset.base = tally.base;
+    f.allow = 'local-network-access; local-network'; f.src = tally.base + '/'; $('view').prepend(f);
+    pick(true);
+  }
+  $('mask').hidden = $('tPick').hidden = false; layout();
+}
+function frameOff() { $('tFrame')?.remove(); $('mask').hidden = $('tPick').hidden = true; pick(false); layout(); }
+function pick(on) { picking = on; $('pick').hidden = !on; $('view').classList.toggle('pick', on); }
+$('pickOk').onclick = () => pick(false);
+$('tPick').onclick = () => pick(true);
+$('tDirect').onclick = () => {
+  tally.stop(); tally.frame = true; tally.input = null; save(); showTally(); $('tDlg').close();
+  if (running) frameOn(); else showMsg('Tally ist vorbereitet. Verbinde jetzt die Kamera und tippe dann auf ihren Eingang.');
+};
 function showTally() {
   const st = tally.state(), v = $('view');
-  v.className = st ? 't ' + st.cls : '';
+  v.className = (st ? 't ' + st.cls : '') + (picking ? ' pick' : '');
   $('tally').hidden = !st; if (st) $('tally').textContent = st.text;
   if (!!st !== hadTally) { hadTally = !!st; layout(); }
   const own = tally.snap?.inputs.find(i => i.id === tally.input);
-  $('tSum').textContent = !tally.base ? 'Nicht eingerichtet' : tally.input === null ? 'Kamera noch nicht gewählt'
+  $('tSum').textContent = !tally.base ? 'Nicht eingerichtet' : tally.frame ? 'Direkt eingeblendet, Kamera nach dem Verbinden wählen' : tally.input === null ? 'Kamera noch nicht gewählt'
     : (own ? own.longName : 'Eingang ' + tally.input) + ' · ' + st.text;
   if ($('tDlg').open) showInputs();
 }
 tally.onchange = showTally;
 function showInputs() {
   const s = tally.snap;
-  if (tally.base) $('tInfo').textContent = tally.online
+  $('tDirect').hidden = !tally.base || tally.online || searching || tally.frame;
+  if (tally.frame) $('tInfo').textContent = 'Die Tally-Seite wird direkt eingeblendet. „Suchen“ prüft, ob die Verbindung inzwischen auch ohne Einblenden geht.';
+  else if (tally.base) $('tInfo').textContent = tally.online
     ? (s.inputs.length ? 'Welcher Eingang ist deine Kamera?' : 'Verbunden, aber der ATEM meldet noch keine Eingänge.')
     : searching ? 'Suche … Fragt Chrome nach Geräten im lokalen Netzwerk: zulassen.'
-    : 'Keine Verbindung. Prüfe:\n1. Ist das Handy im selben WLAN wie der Computer?\n2. Ist die Tally-Website in der Liedertafel eingeschaltet?\n3. Hat die Liedertafel die Freigabe für den Kamera-Monitor?';
+    : 'Kein Zugriff auf die Tally-Daten. Nimm den Knopf unten. Erscheint die Seite dann nicht, prüfe:\n1. Ist das Handy im selben WLAN wie der Computer?\n2. Ist die Tally-Website in der Liedertafel eingeschaltet?\n3. Darf Chrome auf Geräte im lokalen Netzwerk zugreifen?';
   else $('tInfo').textContent = 'Steht in der Liedertafel unter Einstellungen, wenn die Tally-Website eingeschaltet ist.';
   $('tList').replaceChildren(...(tally.online ? s.inputs : []).map(i => {
     const b = document.createElement('button'); b.type = 'button';
@@ -965,18 +1007,19 @@ let searching = false, searchTimer = 0;
 function openTally() { $('tAddr').value = tally.base.replace(/^http:\/\//, ''); showInputs(); $('tDlg').showModal(); }
 $('tOpen').onclick = $('tally').onclick = openTally;
 $('tClose').onclick = () => $('tDlg').close();
-$('tOff').onclick = () => { tally.stop(); tally.base = ''; tally.input = null; save(); showTally(); $('tDlg').close(); };
+$('tOff').onclick = () => { tally.stop(); tally.base = ''; tally.input = null; tally.frame = false; frameOff(); save(); showTally(); $('tDlg').close(); };
 $('tForm').onsubmit = e => {
   e.preventDefault(); $('tAddr').blur();
   const a = tally.parse($('tAddr').value);
   if (!a) { $('tInfo').textContent = 'Das ist keine gültige Adresse. Beispiel: 192.168.1.50:8090'; return; }
+  if (tally.frame) { tally.frame = false; frameOff(); }
   if (a.base !== tally.base) tally.input = null;
   if (a.input !== null) tally.input = a.input;
   searching = true; clearTimeout(searchTimer); searchTimer = setTimeout(() => { searching = false; showTally(); }, 8000);
   tally.start(a.base); save(); showTally();
 };
 window.addEventListener('offline', () => tally.base && tally.down('WLAN aus'));
-try { const t = JSON.parse(localStorage.getItem('tally')); if (t?.base) { tally.input = t.input; tally.start(t.base); } } catch {}
+try { const t = JSON.parse(localStorage.getItem('tally')); if (t?.base) { tally.input = t.input; if (t.frame) { tally.frame = true; tally.base = t.base; } else tally.start(t.base); } } catch {}
 showTally();
 
 if (!navigator.usb) {
