@@ -125,8 +125,20 @@ body:not([data-mode=booth]) :is(#sBooth,#booth){display:none!important}
 #view.rec #rec{background:#e01b1b}
 #view.rec #rec::before{content:"";display:inline-block;width:12px;height:12px;border-radius:50%;background:#fff;margin-right:8px;animation:blink 1s steps(2,jump-none) infinite}
 @keyframes blink{from{opacity:1}to{opacity:.15}}
-#hist{position:absolute;z-index:2;left:20px;bottom:20px;width:200px;height:84px;background:#000a;border-radius:8px;pointer-events:none}
-#live.withexp #hist{bottom:auto;top:64px}
+/* Histogramm, native ISO und Werte liegen neben dem Bild; layout() hält den Platz dafür frei */
+#hist{position:absolute;z-index:2;left:18px;bottom:18px;width:180px;height:76px;background:#15181a;border-radius:8px;pointer-events:none}
+body:not([data-mode=video]) :is(#iso2,#side){display:none!important}
+#iso2{position:absolute;z-index:2;right:18px;bottom:18px;display:grid;grid-template-columns:64px 64px;gap:6px}
+#iso2::before{content:"ISO nativ";grid-column:1/-1;font-size:13px;color:var(--mute);line-height:1.2}
+#iso2 button{height:48px;border-radius:10px;background:var(--line);font-weight:650}
+#iso2 button[aria-pressed=true]{background:#fff;color:#111}
+#live.withexp:not(.clean) #hist{bottom:auto;top:56px}#live.withexp:not(.clean) #iso2{bottom:auto;top:108px}
+#live.tight :is(#hist,#iso2){display:none}
+#side{display:none;position:absolute;z-index:3;left:18px;right:18px;bottom:18px;grid-template-columns:repeat(3,1fr);gap:10px}
+#live.clean #side{display:grid}
+#side .ctl{grid-template-columns:1fr 1fr;gap:4px}#side .ctl :is(span,select){grid-column:1/-1}
+#side .ctl span{order:0;font-size:13px;line-height:1.2}#side select{order:1;height:40px}#side button{order:2;height:44px}
+#live.clean #hist{bottom:140px}#live.clean #iso2{bottom:140px}
 [data-mode=video] #shoot::before{border-radius:50%;transition:all .15s}
 [data-mode=video] #shoot.on::before{border-radius:6px;transform:scale(.6)}
 [data-mode=video] #bar{display:grid;grid-template-columns:repeat(4,1fr);justify-items:center;gap:4px}
@@ -174,8 +186,17 @@ body:not([data-mode=booth]) :is(#sBooth,#booth){display:none!important}
   [data-mode=video] #bar{grid-template-columns:58px 58px}
   [data-mode=video] #shoot{order:0}
   [data-mode=video] .tool{min-height:46px}
-  #hist{width:170px;height:70px}
-  #live.withexp #hist{top:44px}
+  #hist{width:104px;height:64px}
+  #iso2{right:auto;left:18px;bottom:92px;grid-template-columns:50px 50px;gap:4px}#iso2 button{height:44px;font-size:14px}
+  #live.withexp:not(.clean) #hist{top:40px}#live.withexp:not(.clean) #iso2{top:112px}
+  #live.clean #hist{bottom:18px}#live.clean #iso2{bottom:92px}
+  #side{left:auto;top:14px;bottom:14px;width:104px;grid-template-columns:1fr;gap:2px;align-content:space-between}
+  #side .ctl{grid-template-columns:1fr 1fr!important;gap:3px}
+  #side .ctl span{grid-column:1/-1}#side select{height:34px}#side button{height:40px}
+  #rec{left:18px;top:44px;transform:none;width:104px;padding:5px 4px 6px;border-radius:10px;font-size:13px;line-height:1.25;white-space:normal;text-align:center}
+  #view.rec #rec::before{width:9px;height:9px;margin-right:5px}
+  #live.clean #rec{top:70px}#live.withexp:not(.clean) #rec{top:184px}
+  [data-mode=video] #live.clean #menu{right:auto;left:18px;top:18px}
   #exp{grid-template-columns:repeat(3,1fr);gap:4px 14px}
   .ctl{grid-template-columns:44px 1fr 44px}.ctl span{grid-column:1/-1;line-height:1}
   .ctl.iso{grid-template-columns:44px 1fr 44px 56px}#exp{grid-template-columns:1fr 1fr 1.35fr!important}
@@ -230,6 +251,8 @@ body:not([data-mode=booth]) :is(#sBooth,#booth){display:none!important}
     <button id="tally" hidden></button>
     <div id="rec" role="status">Keine Aufnahme</div>
     <canvas id="hist" width="400" height="168" hidden></canvas>
+    <div id="iso2" role="group" aria-label="Native ISO"><button data-iso="96">800</button><button data-iso="120">6400</button></div>
+    <div id="side"></div>
     <div id="booth">
       <span id="bIdle">Tippe für ein Foto</span><span id="bCount" hidden></span><span id="bStop" hidden>Zum Abbrechen tippen</span><span id="bText" role="status" hidden></span>
       <img id="bShow" alt="Dein Foto" hidden><button id="bAgain" hidden>Weiter</button>
@@ -841,8 +864,25 @@ function hint(t, ms = 0) {
 function layout() {
   const v = $('view'), a = cv.width / cv.height; if (!v.clientWidth) return;
   const rim = mode() === 'booth' ? 0 : mode() === 'video' ? 24 : tally.frame ? 28 : tally.state() ? 24 : 0;   // Platz für den Tally-Rahmen, damit er nichts vom Bild verdeckt
-  const w = Math.min(v.clientWidth - rim, (v.clientHeight - rim) * a);
-  $('stage').style.width = w + 'px'; $('stage').style.height = w / a + 'px';
+  const W = v.clientWidth, H = v.clientHeight, st = $('stage').style;
+  if (mode() !== 'video') {
+    const w = Math.min(W - rim, (H - rim) * a);
+    st.width = w + 'px'; st.height = w / a + 'px'; st.left = st.top = ''; return;
+  }
+  /* Video: Ränder für Histogramm, ISO und Werte freihalten. Reicht der schwarze Rand schon, bleibt das Bild mittig. */
+  const clean = $('live').classList.contains('clean'), open = !clean && !$('exp').hidden;
+  let l = 12, rt = 12, t = 12, b = 12;
+  if (W > H) { $('live').classList.remove('tight'); l = 128; if (clean) rt = 128; }
+  else {
+    if (open) { t = 186; b = $('exp').offsetHeight + 20; } else { t = 44; b = clean ? 228 : 106; }
+    const tight = H - t - b < 140; $('live').classList.toggle('tight', tight); if (tight) { t = 44; b = open ? b : 12; if (H - t - b < 140) b = 12; }
+  }
+  let w = Math.min(W - 24, (H - 24) * a), h = w / a, x = (W - w) / 2, y = (H - h) / 2;
+  if (x < l || W - x - w < rt || y < t || H - y - h < b) {
+    w = Math.min(W - l - rt, (H - t - b) * a); h = w / a;
+    x = l + (W - l - rt - w) / 2; y = t + (H - t - b - h) / 2;
+  }
+  st.width = w + 'px'; st.height = h + 'px'; st.left = x + 'px'; st.top = y + 'px';
 }
 new ResizeObserver(layout).observe($('view'));
 
@@ -1055,16 +1095,18 @@ $('zero').onclick = () => { if (roll === null) return; prefs.zero = roll; savePr
 
 /* Zeit, Blende, ISO */
 const wanted = new Map(); let sending = false;
-const rows = [[PROP.Shutter, 'Zeit'], [PROP.Aperture, 'Blende'], [PROP.Iso, 'ISO']].map(([prop, name]) => {
+const makeRows = (box, auto) => [[PROP.Shutter, 'Zeit'], [PROP.Aperture, 'Blende'], [PROP.Iso, 'ISO']].map(([prop, name]) => {
   const d = document.createElement('div'); d.className = 'ctl';
-  d.innerHTML = `<span>${name}</span><button aria-label="${name}: vorheriger Wert">−</button><select aria-label="${name}"></select><button aria-label="${name}: nächster Wert">+</button>${prop === PROP.Iso ? '<button id="isoAuto" aria-pressed="false">Auto</button>' : ''}`;
-  if (prop === PROP.Iso) d.classList.add('iso');
+  d.innerHTML = `<span>${name}</span><button aria-label="${name}: vorheriger Wert">−</button><select aria-label="${name}"></select><button aria-label="${name}: nächster Wert">+</button>${auto && prop === PROP.Iso ? '<button id="isoAuto" aria-pressed="false">Auto</button>' : ''}`;
+  if (auto && prop === PROP.Iso) d.classList.add('iso');
   const [minus, plus] = d.querySelectorAll('button'), sel = d.querySelector('select');
   minus.onclick = () => step(-1); plus.onclick = () => step(1); sel.onchange = () => change(prop, +sel.value);
   function step(n) { const i = sel.selectedIndex + n; if (i >= 0 && i < sel.options.length) { sel.selectedIndex = i; change(prop, +sel.value); } }
-  $('exp').append(d);
+  $(box).append(d);
   return { prop, minus, plus, sel, key: '' };
 });
+const rows = makeRows('exp', true), sideRows = makeRows('side', false);
+$('iso2').onclick = e => { const v = e.target.dataset.iso; if (v) change(PROP.Iso, +v); };
 /* Auto an; noch ein Tipp: zurück zum letzten festen Wert */
 $('isoAuto').onclick = () => {
   const list = [...rows[2].sel.options].map(o => +o.value).filter(Boolean);
@@ -1075,10 +1117,10 @@ let lastIso = 0;
 function showExposure() {
   if (!cam) return;
   let locked = 0;
-  for (const w of rows) {
+  for (const w of [...rows, ...sideRows]) {
     const now = wanted.get(w.prop) ?? cam.props.get(w.prop), cur = now === undefined ? undefined : now & 0xFFFF;
     let list = (cam.choices.get(w.prop) || []).map(x => x & 0xFFFF);
-    const free = list.length > 1; if (!free) locked++;
+    const free = list.length > 1; if (!free && rows.includes(w)) locked++;
     /* Auto anbieten, auch wenn die Kamera es nicht in ihrer Liste nennt */
     if (w.prop === PROP.Iso && free) list = [0, ...list.filter(x => x)];
     if (cur !== undefined && !list.includes(cur)) list = [cur, ...list];
@@ -1090,6 +1132,7 @@ function showExposure() {
   }
   const iso = rows[2], isoNow = iso.sel.value === '' ? undefined : +iso.sel.value;
   if (isoNow) lastIso = isoNow;
+  for (const b of $('iso2').children) { b.disabled = iso.sel.disabled || ![...iso.sel.options].some(o => o.value === b.dataset.iso); b.setAttribute('aria-pressed', isoNow === +b.dataset.iso); }
   $('isoAuto').disabled = iso.sel.disabled; $('isoAuto').setAttribute('aria-pressed', isoNow === 0);
   note.hidden = !locked; note.textContent = 'Gesperrte Werte bestimmt die Kamera selbst. Für alle drei stell das Moduswahlrad auf M.';
 }
@@ -1104,11 +1147,11 @@ async function change(prop, value) {
   }
   wanted.clear(); sending = false; showExposure();
 }
-$('bExp').onclick = () => { const x = $('exp'); x.hidden = !x.hidden; $('live').classList.toggle('withexp', !x.hidden); $('bExp').setAttribute('aria-pressed', !x.hidden); showExposure(); };
+$('bExp').onclick = () => { const x = $('exp'); x.hidden = !x.hidden; $('live').classList.toggle('withexp', !x.hidden); $('bExp').setAttribute('aria-pressed', !x.hidden); showExposure(); layout(); };
 
 /* Tippen aufs Bild: Menü weg und Vollbild, noch einmal: Menü wieder da */
 async function setClean(on) {
-  $('live').classList.toggle('clean', on);
+  $('live').classList.toggle('clean', on); layout();
   if (on) {
     hint('Aufs Bild tippen setzt den Fokus', 2500);
     if (!document.fullscreenElement) try { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); } catch {}
@@ -1153,12 +1196,12 @@ async function tapFocus(fx, fy) {
 }
 $('view').onclick = e => {
   if (mode() === 'booth') { if (!e.target.closest('button')) booth.tap(); return; }
-  if (e.target.closest('button,#exp')) return;
+  if (e.target.closest('button,select,#exp,#side,#iso2')) return;
   const q = $('stage').getBoundingClientRect(), x = (e.clientX - q.left) / q.width, y = (e.clientY - q.top) / q.height;
   if (x >= 0 && x <= 1 && y >= 0 && y <= 1) tapFocus(x, y);
 };
 /* Vollbild per Wischgeste oder Esc verlassen: Menü auch zurückholen */
-document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) $('live').classList.remove('clean'); });
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) { $('live').classList.remove('clean'); layout(); } });
 $('demo').onclick = () => { showMsg(''); enter(new DemoCam()); };
 $('bAf').onclick = e => action(e.currentTarget, 'Fokussiere …', '', () => cam.focus());
 let armed = 0;
