@@ -106,7 +106,71 @@ dialog input{width:100%;min-height:52px;font:inherit;font-size:18px;color:inheri
 #isoAuto[aria-pressed=true]{background:#fff!important;color:#111}
 .ctl.iso{grid-template-columns:62px 52px 1fr 52px 64px}
 #expNote{font-size:13px;color:var(--mute)}
+/* ---- Modi ---- */
+#modes{display:grid;gap:8px;border:0;padding:0}
+.mode{display:grid;grid-template-columns:34px 1fr;column-gap:12px;align-items:center;text-align:left;min-height:64px;padding:8px 14px;border-radius:14px;background:var(--panel);border:2px solid var(--line);width:100%}
+.mode svg{grid-row:1/3;width:30px;height:30px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.mode b{font-weight:650;line-height:1.2;align-self:end}.mode small{color:var(--mute);font-size:14px;line-height:1.25;align-self:start}
+.mode[aria-pressed=true]{border-color:#fff}
+details{color:var(--mute)}summary::before{content:"▸";margin-right:10px}details[open] summary::before{content:"▾"}
+body:not([data-mode=video]) #batt{display:none}
+[data-mode=video] #full{top:56px}[data-mode=video] #menu{top:56px}[data-mode=video] #zero{top:108px}summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var(--text)}
+body:not([data-mode=stream]) :is(#tFrame,#mask,#tPick,#pick,#tOpen){display:none!important}
+body:not([data-mode=video]) :is(#bHist,#bZebra,#rec,#hist){display:none!important}
+body:not([data-mode=booth]) :is(#sBooth,#booth){display:none!important}
+#toMode{color:var(--text);text-decoration:underline;text-underline-offset:3px;min-height:32px;margin:-6px 0;padding:0 6px}
+/* Video: Balken oben und roter Rahmen zeigen die Aufnahme */
+#rec{position:absolute;z-index:3;top:0;left:50%;transform:translateX(-50%);padding:6px 18px 8px;border-radius:0 0 14px 14px;background:#3a3f43;font-weight:700;font-size:17px;white-space:nowrap;font-variant-numeric:tabular-nums}
+#view.rec::after{content:"";position:absolute;inset:0;border:12px solid #e01b1b;pointer-events:none}
+#view.rec #rec{background:#e01b1b}
+#view.rec #rec::before{content:"";display:inline-block;width:12px;height:12px;border-radius:50%;background:#fff;margin-right:8px;animation:blink 1s steps(2,jump-none) infinite}
+@keyframes blink{from{opacity:1}to{opacity:.15}}
+#hist{position:absolute;z-index:2;left:20px;bottom:20px;width:200px;height:84px;background:#000a;border-radius:8px;pointer-events:none}
+#live.withexp #hist{bottom:auto;top:64px}
+[data-mode=video] #shoot::before{border-radius:50%;transition:all .15s}
+[data-mode=video] #shoot.on::before{border-radius:6px;transform:scale(.6)}
+[data-mode=video] #bar{display:grid;grid-template-columns:repeat(4,1fr);justify-items:center;gap:4px}
+[data-mode=video] #bar .tool{width:100%;order:1}[data-mode=video] #shoot{grid-column:1/-1}
+/* Fotobox */
+[data-mode=booth] :is(#info,#bar,#exp,#full,#menu,#zero,#grid,#level,#af,#peak,#tally){display:none!important}
+[data-mode=booth].mirror #cv{transform:scaleX(-1)}
+#booth{position:absolute;inset:0;z-index:4;display:grid;place-items:center;text-align:center;overflow:hidden}
+#bIdle{align-self:end;margin-bottom:9vh;padding:14px 30px;border-radius:999px;background:#000b;font-size:clamp(24px,5vmin,48px);font-weight:700}
+#bCount{font-size:62vmin;font-weight:800;line-height:1;text-shadow:0 0 .12em #000a;font-variant-numeric:tabular-nums}
+#bText{font-size:clamp(24px,6vmin,56px);font-weight:700;padding:14px 30px;border-radius:20px;background:#000c;max-width:90%}
+#booth>*{grid-area:1/1}
+#bShow{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
+#bAgain{position:relative;z-index:1;align-self:end;margin-bottom:6vh;min-height:64px;padding:0 34px;border-radius:999px;background:#fff;color:#111;font-size:24px;font-weight:700}
+#booth.flash::after{content:"";position:absolute;inset:0;background:#fff;animation:flash .5s ease-out forwards}
+@keyframes flash{to{opacity:0}}
+#bGal,#bGear{position:absolute;bottom:20px;min-height:52px;min-width:52px;border-radius:999px;background:#0009;color:#fffd}
+#bGal{left:20px;padding:0 20px;font-size:17px}#bGear{right:20px;display:grid;place-items:center}
+#bGear svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round}
+#bGear.hold{background:#fff;color:#111;transition:background 1s,color 1s}
+/* Einstellungen und Galerie */
+.opt{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;border-top:1px solid var(--line)}
+.seg{display:flex;gap:4px}.seg button{min-width:48px;min-height:44px;padding:0 12px;border-radius:10px;background:var(--panel);border:2px solid transparent}
+.seg button[aria-pressed=true]{border-color:#fff}
+#sDlg h3{font-size:17px;margin:18px 0 8px}
+#gDlg{width:calc(100vw - 24px);max-width:1100px}
+#gGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin:12px 0}
+#gGrid button{aspect-ratio:3/2;border-radius:8px;overflow:hidden;background:var(--panel)}#gGrid img{width:100%;height:100%;object-fit:cover;display:block}
+#gBig img{width:100%;max-height:62dvh;object-fit:contain;display:block;border-radius:8px;margin-bottom:12px}
+.acts{display:flex;flex-wrap:wrap;gap:8px}.acts button{min-height:52px;padding:0 20px;border-radius:12px;background:var(--line);font-weight:600}
+@media (prefers-reduced-motion:reduce){#view.rec #rec::before,#booth.flash::after{animation-duration:.01s;animation-iteration-count:1}}
 @media (orientation:landscape){
+  #start{max-width:900px}
+  #info{max-width:calc(50% - 76px);overflow:hidden;white-space:nowrap}
+  [data-mode=video] :is(#full,#menu){top:20px}[data-mode=video] #zero{top:72px}
+  [data-mode=video] #fps{display:none}
+  #modes2{grid-template-columns:repeat(3,1fr)}#modes2 small{display:none}
+  #modes{grid-template-columns:repeat(3,1fr)}
+  .mode{grid-template-columns:1fr;row-gap:2px;align-content:start}.mode svg{grid-row:auto}
+  [data-mode=video] #bar{grid-template-columns:58px 58px}
+  [data-mode=video] #shoot{order:0}
+  [data-mode=video] .tool{min-height:46px}
+  #hist{width:170px;height:70px}
+  #live.withexp #hist{top:44px}
   #exp{grid-template-columns:repeat(3,1fr);gap:4px 14px}
   .ctl{grid-template-columns:44px 1fr 44px}.ctl span{grid-column:1/-1;line-height:1}
   .ctl.iso{grid-template-columns:44px 1fr 44px 56px}#exp{grid-template-columns:1fr 1fr 1.35fr!important}
@@ -129,20 +193,24 @@ dialog input{width:100%;min-height:52px;font:inherit;font-size:18px;color:inheri
 <body>
 <main id="start">
   <h1>Kamera-Monitor</h1>
+  <div id="modes" role="group" aria-label="Modus"></div>
+  <details id="help"><summary>So verbindest du die Kamera</summary>
   <ol>
     <li><b>WLAN und Bluetooth an der Kamera ausschalten.</b> Sonst sperren viele Canon-Modelle den USB-Anschluss.</li>
     <li><b>Kamera einschalten und per Kabel ans Handy.</b> Fragt Android, welche App geöffnet werden soll: abbrechen.</li>
     <li><b>Verbinden tippen</b> und die Kamera in der Liste auswählen.</li>
   </ol>
+  </details>
   <p id="msg" role="alert" hidden></p>
   <button class="primary" id="connect">Verbinden</button>
   <button class="second" id="tOpen">Tally-Licht<small id="tSum">Nicht eingerichtet</small></button>
+  <button class="second" id="sBooth">Fotobox einstellen<small id="sSum"></small></button>
   <button class="link" id="demo">Demo ohne Kamera ansehen</button>
   <button class="link" id="diag">Diagnose kopieren</button>
 </main>
 
 <section id="live" hidden>
-  <div id="info"><span id="name"></span><span id="fps"></span></div>
+  <div id="info"><span id="name"></span><button id="toMode">Modus</button><span id="batt"></span><span id="fps"></span></div>
   <div id="view">
     <div id="mask" hidden></div>
     <div id="stage"><canvas id="cv"></canvas><canvas id="peak" hidden></canvas><div id="grid" hidden></div>
@@ -155,12 +223,22 @@ dialog input{width:100%;min-height:52px;font:inherit;font-size:18px;color:inheri
     <button id="zero" hidden>Waage nullen</button>
     <div id="exp" hidden></div>
     <button id="tally" hidden></button>
+    <div id="rec" role="status">Keine Aufnahme</div>
+    <canvas id="hist" width="400" height="168" hidden></canvas>
+    <div id="booth">
+      <span id="bIdle">Tippe für ein Foto</span><span id="bCount" hidden></span><span id="bText" role="status" hidden></span>
+      <img id="bShow" alt="Dein Foto" hidden><button id="bAgain" hidden>Weiter</button>
+      <button id="bGal">Galerie</button>
+      <button id="bGear" aria-label="Einstellungen: lange drücken"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button>
+    </div>
     <div id="hint" role="status" hidden><span></span></div>
   </div>
   <div id="bar">
     <button class="tool" id="bGrid" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 4h18v16H3zM9 4v16M15 4v16M3 9.3h18M3 14.7h18"/></svg>Raster</button>
     <button class="tool" id="bLevel" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="2" y="8" width="20" height="8" rx="4"/><path d="M9 8v8M15 8v8"/><circle cx="12" cy="12" r="1.2"/></svg>Waage</button>
     <button class="tool" id="bPeak" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M2 19l6-11 4 6 3-4 7 9z"/><path d="M8 8l-2.6 4.8M8 8l2.6 3.9" stroke="#ff3b3b" stroke-width="3"/></svg>Peaking</button>
+    <button class="tool" id="bHist" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 20h18M5 20v-5M9 20V9M13 20V5M17 20v-8"/></svg>Histo</button>
+    <button class="tool" id="bZebra" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M4 14L14 4M4 20L20 4M11 20l10-10"/></svg>Zebra</button>
     <button id="shoot" aria-label="Foto auslösen"></button>
     <button class="tool" id="bAf"><svg viewBox="0 0 24 24"><path d="M3 8V4h4M17 4h4v4M21 16v4h-4M7 20H3v-4"/><circle cx="12" cy="12" r="2.5"/></svg>Fokus</button>
     <button class="tool" id="bExp" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>Werte</button>
@@ -182,6 +260,28 @@ dialog input{width:100%;min-height:52px;font:inherit;font-size:18px;color:inheri
   <div class="row"><button class="link" id="tOff">Tally ausschalten</button><button class="link" id="tClose">Fertig</button></div>
 </dialog>
 
+<dialog id="sDlg" aria-labelledby="sH">
+  <h2 id="sH">Modus und Einstellungen</h2>
+  <div id="modes2" style="display:grid;gap:8px"></div>
+  <section id="sBox">
+    <h3>Fotobox</h3>
+    <div class="opt"><span>Countdown</span><div class="seg" id="oCount"></div></div>
+    <div class="opt"><span>Foto anzeigen</span><div class="seg" id="oShow"></div></div>
+    <div class="opt"><span>Vorschau spiegeln</span><div class="seg" id="oMirror"></div></div>
+    <div class="opt"><span>Speichern in</span><div class="seg" id="oSave"></div></div>
+    <p id="sInfo" role="status"></p>
+    <div class="acts"><button id="sFolder" hidden>Ordner wählen</button><button id="sPend" hidden></button><button id="sGal">Galerie öffnen</button><button id="sClear">Galerie leeren</button></div>
+  </section>
+  <div class="row"><button class="link" id="sOff">Trennen</button><button class="link" id="sClose">Schließen</button></div>
+</dialog>
+
+<dialog id="gDlg" aria-labelledby="gH">
+  <h2 id="gH">Galerie</h2>
+  <div id="gBig" hidden><img alt="Foto in groß"><div class="acts"><button id="gShare">Teilen</button><button id="gLoad">Herunterladen</button><button id="gBack">Alle Fotos</button></div></div>
+  <div id="gGrid"></div>
+  <div class="row"><span></span><button class="link" id="gClose">Schließen</button></div>
+</dialog>
+
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
@@ -198,12 +298,12 @@ function log(...a) {
 /* ---------- PTP über USB ---------- */
 const OK = 0x2001, BUSY = 0x2019, NOT_READY = 0xA102, ALREADY_OPEN = 0x201E;
 const OP = {
-  GetDeviceInfo: 0x1001, OpenSession: 0x1002, CloseSession: 0x1003,
+  GetDeviceInfo: 0x1001, GetObject: 0x1009, GetPartial: 0x101B, MovieOn: 0x9133, MovieOff: 0x9134, OpenSession: 0x1002, CloseSession: 0x1003,
   SetProp: 0x9110, SetRemoteMode: 0x9114, SetEventMode: 0x9115, GetEvent: 0x9116,
   KeepDeviceOn: 0x911D, ReleaseOn: 0x9128, ReleaseOff: 0x9129,
   GetViewFinderData: 0x9153, RequestLevel: 0x913E, DoAf: 0x9154, TouchAf: 0x915B, AfCancel: 0x9160
 };
-const PROP = { Aperture: 0xD101, Shutter: 0xD102, Iso: 0xD103, CaptureDestination: 0xD11C, EvfOutput: 0xD1B0, EvfMode: 0xD1B1 };
+const PROP = { Aperture: 0xD101, Shutter: 0xD102, Iso: 0xD103, CaptureDestination: 0xD11C, Battery: 0xD111, Record: 0xD1B8, FixedMovie: 0xD1C2, EvfOutput: 0xD1B0, EvfMode: 0xD1B1 };
 
 /* Klartext zu Canons Zahlencodes */
 const NAMES = {
@@ -403,6 +503,14 @@ class Eos {
         for (let i = 0; i < n; i++) a.push(v.getUint32(o + 20 + i * 4, true));
         this.choices.set(v.getUint32(o + 8, true), a);
       }
+      /* Neue Datei auf der Karte: 0xC181 und zwei neuere Fassungen für große Karten */
+      if (this.added && (type === 0xC181 || type === 0xC1A7 || type === 0xC1B6) && len > 0x2C) {
+        let name = '';
+        if (type === 0xC1B6) { const n = data[o + 0x30]; for (let i = 0; i < n && o + 0x33 + i * 2 <= data.length; i++) { const c = v.getUint16(o + 0x31 + i * 2, true); if (c) name += String.fromCharCode(c); } }
+        else for (let i = o + (type === 0xC181 ? 0x28 : 0x2C); i < o + len && data[i]; i++) name += String.fromCharCode(data[i]);
+        const f = { handle: v.getUint32(o + 8, true), format: v.getUint16(o + 16, true), size: v.getUint32(o + 0x1C, true), name };
+        log('Neue Datei', name, hex(f.format), f.size); this.added.push(f);
+      }
       if (this.logEvents && type !== 0xC18A && this.logEvents.size < 40) {
         const id = hex(type) + (len >= 12 ? '/' + hex(v.getUint32(o + 8, true)) : '');
         if (!this.logEvents.has(id)) { this.logEvents.add(id); log('Ereignis', id, 'Länge', len, Array.from({ length: Math.min((len - 8) >> 2, 8) }, (_, i) => v.getUint32(o + 8 + i * 4, true)).join(',')); }
@@ -411,6 +519,7 @@ class Eos {
       o += len;
     }
     if (changed) this.onexposure?.();
+    this.onstate?.();
   }
 
   /* Liefert ein JPEG oder null, wenn die Kamera noch nicht so weit ist */
@@ -507,8 +616,66 @@ class Eos {
     if (!full || full.rc !== OK) throw new UserError('Nicht ausgelöst. Fokus nicht gefunden oder keine Speicherkarte?');
   }
 
+  get recording() { return !!((this.props.get(PROP.Record) ?? 0) & 0xFFFF); }
+
+  /* Manche Gehäuse lassen sich per USB auf Film schalten, andere haben dafür nur den Schalter am Gehäuse */
+  async movieMode(on) {
+    const sw = this.props.get(PROP.FixedMovie); log('Film-Schalter', sw);
+    if (on ? sw !== 1 && this.has(OP.MovieOn) : this.movieSet) {
+      const { rc } = await this.ptp.cmd(on ? OP.MovieOn : OP.MovieOff); this.movieSet = on && rc === OK;
+      await sleep(300); await this.events();
+    }
+  }
+  async record(on) {
+    let rc;
+    for (let i = 0; i < 12; i++) { rc = await this.set(PROP.Record, on ? 4 : 0); if (rc !== BUSY) break; await sleep(120); await this.events(); }
+    log('Aufnahme', on, hex(rc)); this.onstate?.();
+    if (rc !== OK) throw new UserError(on ? 'Aufnahme nicht gestartet. Stell den Foto/Film-Schalter der Kamera auf Film und prüfe die Speicherkarte.' : 'Aufnahme nicht gestoppt. Stoppe sie an der Kamera.');
+  }
+
+  /* Löst aus und holt das JPEG von der Karte aufs Gerät */
+  async takePhoto() {
+    this.added = []; this.logEvents = new Set(); this.pause = true;
+    try {
+      try { await this.shoot(); }
+      catch (e) {
+        log('Mit Autofokus nicht ausgelöst, ohne versuchen');
+        const { rc } = await this.ptp.cmd(OP.ReleaseOn, [3, 1]); await sleep(200); await this.ptp.cmd(OP.ReleaseOff, [3]);
+        if (rc !== OK) throw e;
+      }
+      const jpg = () => this.added.find(f => f.format === 0x3801 || /\.jpe?g$/i.test(f.name));
+      for (const end = Date.now() + 12000; !jpg() && Date.now() < end;) {
+        await this.events();
+        if (this.added.length && !this.firstAt) this.firstAt = Date.now();
+        if (!jpg() && this.firstAt && Date.now() - this.firstAt > 4000) break;
+        await sleep(80);
+      }
+      const f = jpg();
+      if (!f) throw new UserError(this.added.length ? 'Die Kamera speichert kein JPEG. Stell die Bildqualität auf JPEG oder RAW+JPEG.' : 'Kein Foto von der Kamera erhalten. Steckt eine Speicherkarte?');
+      return { name: f.name, blob: await this.download(f) };
+    } finally { this.pause = false; this.added = null; this.logEvents = null; this.firstAt = 0; }
+  }
+  async download(f) {
+    const parts = []; let have = 0;
+    if (this.has(OP.GetPartial) && f.size) {
+      while (have < f.size) {
+        const { rc, data } = await this.ptp.cmd(OP.GetPartial, [f.handle, have, Math.min(1 << 20, f.size - have)]);
+        if (rc !== OK || !data?.length) break;
+        parts.push(data); have += data.length;
+      }
+    }
+    if (!have || have < f.size) {
+      let r; for (let i = 0; i < 15; i++) { r = await this.ptp.cmd(OP.GetObject, [f.handle]); if (r.rc !== BUSY) break; await sleep(200); }
+      if (r.rc !== OK || !r.data) throw new UserError('Das Foto liegt auf der Speicherkarte, ließ sich aber nicht übertragen.');
+      parts.splice(0, parts.length, r.data);
+    }
+    return new Blob(parts, { type: 'image/jpeg' });
+  }
+
   async close() {
     try {
+      if (this.recording) await timeout(this.record(false), 4000).catch(() => {});
+      if (this.movieSet) await timeout(this.movieMode(false), 2000).catch(() => {});
       await timeout((async () => {
         await this.set(PROP.EvfOutput, this.compact ? 0 : (this.evfBefore ?? 0));
         await this.events();
@@ -527,7 +694,7 @@ class DemoCam {
     this.ptp = { dev: { opened: true } }; this.info = { model: 'Demo' }; this.t0 = performance.now();
     this.cv = Object.assign(document.createElement('canvas'), { width: 960, height: 640 });
     const range = (prop, a, b) => Object.keys(NAMES[prop]).map(Number).filter(x => x >= a && x <= b && [0, 3, 5].includes(x & 7));
-    this.props = new Map([[PROP.Shutter, 0x65], [PROP.Aperture, 0x20], [PROP.Iso, 0x60], [PROP.EvfOutput, 2]]);
+    this.props = new Map([[PROP.Shutter, 0x65], [PROP.Aperture, 0x20], [PROP.Iso, 0x60], [PROP.EvfOutput, 2], [PROP.Battery, 4]]);
     this.choices = new Map([[PROP.Shutter, range(PROP.Shutter, 0x38, 0x98)], [PROP.Aperture, range(PROP.Aperture, 0x20, 0x50)], [PROP.Iso, [0, ...range(PROP.Iso, 0x48, 0x80)]]]);
   }
   space = { w: 6000, h: 4000 }; level = null; frames = []; target = 'A'; spot = null; blurs = { A: 0, B: 7, bg: 7 };
@@ -537,6 +704,9 @@ class DemoCam {
     this.target = Object.keys(p).find(k => Math.abs(x - p[k]) < 80 && y > 330) || 'bg'; this.spot = { x, y };
     await sleep(500);
   }
+  get recording() { return !!this.props.get(PROP.Record); }
+  async movieMode() {} async record(on) { await sleep(150); this.props.set(PROP.Record, on ? 4 : 0); this.onstate?.(); }
+  async takePhoto() { this.pause = true; await sleep(700); this.pause = false; return { name: 'DEMO.JPG', blob: await new Promise(r => this.cv.toBlob(r, 'image/jpeg', .9)) }; }
   async connect() {} async events() {} async keepAlive() {} async close() {}
   async focus() { await sleep(800); } async shoot() { await sleep(400); }
   async expose(prop, v) { await sleep(60); this.props.set(prop, v); this.onexposure?.(); }
@@ -646,6 +816,12 @@ const tally = {
   }
 };
 
+/* Einstellungen der Anzeige merken */
+const prefs = { grid: false, level: false, zero: 0, peak: 0, mode: 'stream', hist: true, zebra: false, count: 3, show: 8, mirror: true, save: 'download' };
+try { Object.assign(prefs, JSON.parse(localStorage.getItem('anzeige'))); } catch {}
+const savePrefs = () => { try { localStorage.setItem('anzeige', JSON.stringify(prefs)); } catch {} };
+const mode = () => prefs.mode;
+
 /* ---------- Oberfläche ---------- */
 let cam = null, running = false, wake = null, frames = 0, fpsTimer = 0, hintTimer = 0;
 const cv = $('cv'), ctx = cv.getContext('2d', { alpha: false });
@@ -658,7 +834,7 @@ function hint(t, ms = 0) {
 }
 function layout() {
   const v = $('view'), a = cv.width / cv.height; if (!v.clientWidth) return;
-  const rim = tally.frame ? 28 : tally.state() ? 24 : 0;   // Platz für den Tally-Rahmen, damit er nichts vom Bild verdeckt
+  const rim = mode() === 'booth' ? 0 : mode() === 'video' ? 24 : tally.frame ? 28 : tally.state() ? 24 : 0;   // Platz für den Tally-Rahmen, damit er nichts vom Bild verdeckt
   const w = Math.min(v.clientWidth - rim, (v.clientHeight - rim) * a);
   $('stage').style.width = w + 'px'; $('stage').style.height = w / a + 'px';
 }
@@ -671,14 +847,14 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && ru
    Markiert werden Kanten, deren Helligkeit auf kurzer Strecke springt. Eine unscharfe Kante ändert
    sich dagegen allmählich: auf 6 Pixel dreimal so stark wie auf 2. Daran wird sie aussortiert. */
 const peaking = {
-  gl: null, limit: .14, sharp: .55,
+  gl: null, limit: .14, sharp: .55, zebra: 0,
   init() {
     const c = $('peak'), gl = c.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false });
     if (!gl) return false;
     const sh = (type, src) => { const x = gl.createShader(type); gl.shaderSource(x, src); gl.compileShader(x); gl.attachShader(pr, x); };
     const pr = gl.createProgram();
     sh(gl.VERTEX_SHADER, 'attribute vec2 p;varying vec2 u;void main(){u=vec2(p.x+1.,1.-p.y)/2.;gl_Position=vec4(p,0.,1.);}');
-    sh(gl.FRAGMENT_SHADER, `precision highp float;varying vec2 u;uniform sampler2D t;uniform vec2 px;uniform float lim,sharp;
+    sh(gl.FRAGMENT_SHADER, `precision highp float;varying vec2 u;uniform sampler2D t;uniform vec2 px;uniform float lim,sharp,zeb;
       float l(float x,float y){return dot(texture2D(t,u+vec2(x,y)*px).rgb,vec3(.299,.587,.114));}
       /* Mittel aus drei Pixeln längs der Kante: dämpft Bildrauschen bei hohem ISO */
       float col(float x){return (l(x,-1.)+l(x,0.)+l(x,1.))/3.;}
@@ -689,7 +865,9 @@ const peaking = {
         float h=abs(col(1.)-col(-1.)),v=abs(row(1.)-row(-1.)),k=.004;
         if(h>lim){float c=col(0.);h=h>abs(c-col(-2.))+k&&h>=abs(col(2.)-c)-k?edge(h,abs(col(3.)-col(-3.))):0.;}else h=0.;
         if(v>lim){float c=row(0.);v=v>abs(c-row(-2.))+k&&v>=abs(row(2.)-c)-k?edge(v,abs(row(3.)-row(-3.))):0.;}else v=0.;
-        float a=max(h,v);gl_FragColor=vec4(a,0.,0.,a);}`);
+        float a=max(h,v);
+        if(zeb>0.&&l(0.,0.)>zeb&&a<.5){float z=step(.5,fract((gl_FragCoord.x+gl_FragCoord.y)/14.));gl_FragColor=vec4(vec3(1.-z)*.0,.75*z);if(z<.5)gl_FragColor=vec4(0.);}
+        else gl_FragColor=vec4(a,0.,0.,a);}`);
     gl.linkProgram(pr);
     if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) { log('Peaking:', gl.getProgramInfoLog(pr)); return false; }
     gl.useProgram(pr);
@@ -699,7 +877,7 @@ const peaking = {
     gl.vertexAttribPointer(at, 2, gl.FLOAT, false, 0, 0);
     gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
     for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
-    this.px = gl.getUniformLocation(pr, 'px'); this.lim = gl.getUniformLocation(pr, 'lim'); this.shp = gl.getUniformLocation(pr, 'sharp');
+    this.px = gl.getUniformLocation(pr, 'px'); this.lim = gl.getUniformLocation(pr, 'lim'); this.shp = gl.getUniformLocation(pr, 'sharp'); this.zeb = gl.getUniformLocation(pr, 'zeb');
     c.addEventListener('webglcontextlost', e => { e.preventDefault(); this.gl = null; });
     c.addEventListener('webglcontextrestored', () => this.init());
     this.gl = gl; return true;
@@ -709,7 +887,7 @@ const peaking = {
     if (c.width !== bmp.width || c.height !== bmp.height) { c.width = bmp.width; c.height = bmp.height; }
     gl.viewport(0, 0, c.width, c.height);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, bmp);
-    gl.uniform2f(this.px, 1 / c.width, 1 / c.height); gl.uniform1f(this.lim, this.limit); gl.uniform1f(this.shp, this.sharp);
+    gl.uniform2f(this.px, 1 / c.width, 1 / c.height); gl.uniform1f(this.lim, this.limit); gl.uniform1f(this.shp, this.sharp); gl.uniform1f(this.zeb, this.zebra);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 };
@@ -721,7 +899,7 @@ async function draw(jpeg) {
   try {
     const bmp = await createImageBitmap(new Blob([jpeg], { type: 'image/jpeg' }));
     if (cv.width !== bmp.width || cv.height !== bmp.height) { cv.width = bmp.width; cv.height = bmp.height; log('Bildgröße', bmp.width + 'x' + bmp.height); layout(); }
-    ctx.drawImage(bmp, 0, 0); peaking.draw(bmp); showFrames(); if (cam?.level) showLevel(cam.level.roll, cam.level.pitch); bmp.close(); frames++;
+    ctx.drawImage(bmp, 0, 0); peaking.draw(bmp); showFrames(); if (cam?.level) showLevel(cam.level.roll, cam.level.pitch); histogram(); bmp.close(); frames++;
   } catch (e) { log('Bild defekt:', e.message); }
   finally { decoding = false; }
 }
@@ -730,7 +908,8 @@ async function loop(c) {
   let wait = 0, errors = 0, since = Date.now(), waiting = true, seen = false, n = 0;
   hint('Warte auf Live-Bild …');
   while (running && cam === c) {
-    if (document.hidden) { await sleep(300); await c.keepAlive(); continue; }
+    if (document.hidden) { await sleep(300); if (!c.pause) await c.keepAlive(); continue; }
+    if (c.pause) { await sleep(80); since = Date.now(); continue; }   // Foto wird gerade gemacht und übertragen
     try {
       if (wait || n++ % 5 === 0) await c.events();
       await c.keepAlive();
@@ -761,8 +940,8 @@ function enter(c) {
   $('name').textContent = c.info.model; $('fps').textContent = '';
   $('start').hidden = true; $('live').hidden = false; $('live').classList.remove('clean');
   fpsTimer = setInterval(() => { $('fps').textContent = frames + ' Bilder/s'; frames = 0; if (c instanceof DemoCam) showTally(); }, 1000);
-  if (tally.frame) frameOn();
-  showTally(); showExposure(); layout(); keepAwake(); if (prefs.level) levelOn();
+  if (tally.frame && mode() === 'stream') frameOn();
+  c.onstate = showState; modeStart(c); showState(); showTally(); showExposure(); layout(); keepAwake(); if (prefs.level && mode() !== 'booth') levelOn();
   loop(c);
 }
 
@@ -788,7 +967,7 @@ async function start() {
 
 async function stop(message) {
   const c = cam; if (!c) return;
-  cam = null; running = false; clearInterval(fpsTimer); hint(''); levelOff(); showTally();
+  cam = null; running = false; clearInterval(fpsTimer); hint(''); levelOff(); showTally(); booth.reset(); recSince = 0; $('view').classList.remove('rec'); $('sDlg').close(); $('gDlg').close();
   $('live').hidden = true; $('start').hidden = false; showMsg(message);
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   try { await wake?.release(); } catch {}
@@ -805,12 +984,12 @@ async function action(btn, text, done, fn) {
 }
 
 $('connect').onclick = start;
-$('bOff').onclick = () => stop('');
+let offAt = 0;
+$('bOff').onclick = () => {
+  if (cam?.recording && Date.now() - offAt > 3000) { offAt = Date.now(); hint('Die Aufnahme läuft. Zum Stoppen und Trennen noch einmal tippen.', 3000); return; }
+  stop('');
+};
 
-/* Einstellungen der Anzeige merken */
-const prefs = { grid: false, level: false, zero: 0, peak: 0 };
-try { Object.assign(prefs, JSON.parse(localStorage.getItem('anzeige'))); } catch {}
-const savePrefs = () => { try { localStorage.setItem('anzeige', JSON.stringify(prefs)); } catch {} };
 function showGrid() { $('grid').hidden = !prefs.grid; $('bGrid').setAttribute('aria-pressed', prefs.grid); }
 $('bGrid').onclick = () => { prefs.grid = !prefs.grid; savePrefs(); showGrid(); };
 showGrid();
@@ -818,13 +997,15 @@ showGrid();
 /* Peaking: jeder Tipp schaltet eine Stufe weiter */
 const PEAK = [['aus'], ['normal', .14, .55], ['empfindlich', .08, .5], ['nur starke Kanten', .26, .55]];
 function showPeak() {
-  if (prefs.peak && !peaking.gl && !peaking.init()) { prefs.peak = 0; hint('Peaking kann dieses Gerät nicht darstellen.', 3000); }
+  const zebra = prefs.zebra && mode() === 'video';
+  if ((prefs.peak || zebra) && !peaking.gl && !peaking.init()) { prefs.peak = 0; prefs.zebra = false; hint('Peaking kann dieses Gerät nicht darstellen.', 3000); }
   if (!PEAK[prefs.peak]) prefs.peak = 0;
   [, peaking.limit = .14, peaking.sharp = .55] = PEAK[prefs.peak];
-  $('peak').hidden = !prefs.peak; $('bPeak').setAttribute('aria-pressed', !!prefs.peak);
+  if (!prefs.peak) peaking.limit = 9;            // nur Zebra, keine Kanten
+  peaking.zebra = zebra ? .95 : 0; $('bZebra').setAttribute('aria-pressed', !!prefs.zebra);
+  $('peak').hidden = !prefs.peak && !zebra; $('bPeak').setAttribute('aria-pressed', !!prefs.peak);
 }
 $('bPeak').onclick = () => { prefs.peak = (prefs.peak + 1) % PEAK.length; hint('Peaking: ' + PEAK[prefs.peak][0], 1500); showPeak(); savePrefs(); };
-showPeak();
 
 /* Wasserwaage: kommt von der Kamera, denn auf einem Gimbal oder Schwenkarm neigt sich das Handy anders.
    Nur wenn die Kamera nichts meldet, springt der Sensor im Handy ein; das steht dann dabei. */
@@ -917,7 +1098,7 @@ async function change(prop, value) {
   }
   wanted.clear(); sending = false; showExposure();
 }
-$('bExp').onclick = () => { const x = $('exp'); x.hidden = !x.hidden; $('bExp').setAttribute('aria-pressed', !x.hidden); showExposure(); };
+$('bExp').onclick = () => { const x = $('exp'); x.hidden = !x.hidden; $('live').classList.toggle('withexp', !x.hidden); $('bExp').setAttribute('aria-pressed', !x.hidden); showExposure(); };
 
 /* Tippen aufs Bild: Menü weg und Vollbild, noch einmal: Menü wieder da */
 async function setClean(on) {
@@ -965,6 +1146,7 @@ async function tapFocus(fx, fy) {
   tapping = false;
 }
 $('view').onclick = e => {
+  if (mode() === 'booth') { if (!e.target.closest('button')) booth.tap(); return; }
   if (e.target.closest('button,#exp')) return;
   const q = $('stage').getBoundingClientRect(), x = (e.clientX - q.left) / q.width, y = (e.clientY - q.top) / q.height;
   if (x >= 0 && x <= 1 && y >= 0 && y <= 1) tapFocus(x, y);
@@ -974,7 +1156,7 @@ document.addEventListener('fullscreenchange', () => { if (!document.fullscreenEl
 $('demo').onclick = () => { showMsg(''); enter(new DemoCam()); };
 $('bAf').onclick = e => action(e.currentTarget, 'Fokussiere …', '', () => cam.focus());
 let armed = 0;
-$('shoot').onclick = e => tally.frame && Date.now() - armed > 3000
+$('shoot').onclick = e => mode() === 'video' ? toggleRec(e.currentTarget) : tally.frame && Date.now() - armed > 3000
   ? (armed = Date.now(), hint('Bist du auf Sendung? Zum Auslösen noch einmal tippen.', 3000))
   : tally.state()?.cls === 'program'
   ? hint('Auf Sendung: Auslöser gesperrt, ein Foto würde das Bild unterbrechen.', 3000)
@@ -1010,10 +1192,10 @@ $('tDirect').onclick = () => {
   if (running) frameOn(); else showMsg('Tally ist vorbereitet. Verbinde jetzt die Kamera und tippe dann auf ihren Eingang.');
 };
 function showTally() {
-  const st = tally.state(), v = $('view');
-  v.className = (st ? 't ' + st.cls : '') + (picking ? ' pick' : '');
-  $('tally').hidden = !st; if (st) $('tally').textContent = st.text;
-  if (!!st !== hadTally) { hadTally = !!st; layout(); }
+  const st = tally.state(), sv = mode() === 'stream' ? st : null, v = $('view');
+  v.className = (sv ? 't ' + sv.cls : '') + (picking && mode() === 'stream' ? ' pick' : '') + (mode() === 'video' && cam?.recording ? ' rec' : '');
+  $('tally').hidden = !sv; if (st) $('tally').textContent = st.text;
+  if (!!sv !== hadTally) { hadTally = !!sv; layout(); }
   const own = tally.snap?.inputs.find(i => i.id === tally.input);
   $('tSum').textContent = !tally.base ? 'Nicht eingerichtet' : tally.frame ? 'Direkt eingeblendet, Kamera nach dem Verbinden wählen' : tally.input === null ? 'Kamera noch nicht gewählt'
     : (own ? own.longName : 'Eingang ' + tally.input) + ' · ' + st.text;
@@ -1055,6 +1237,272 @@ $('tForm').onsubmit = e => {
 window.addEventListener('offline', () => tally.base && tally.down('WLAN aus'));
 try { const t = JSON.parse(localStorage.getItem('tally')); if (t?.base) { tally.input = t.input; if (t.frame) { tally.frame = true; tally.base = t.base; } else tally.start(t.base); } } catch {}
 showTally();
+
+/* ---------- Modi ---------- */
+const MODES = {
+  stream: ['Livestream', 'Live-Bild mit Tally-Rahmen', '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M8 21h8"/><circle cx="12" cy="12" r="2.5"/>'],
+  video: ['Video', 'Aufnahme starten, Histogramm, Zebra', '<rect x="2" y="6" width="13" height="12" rx="2"/><path d="M15 10.5l7-4v11l-7-4"/>'],
+  booth: ['Fotobox', 'Tippen, Countdown, Foto aufs Gerät', '<path d="M4 7h4l1.5-2h5L16 7h4v12H4z"/><circle cx="12" cy="13" r="3.5"/>']
+};
+for (const box of [$('modes'), $('modes2')]) for (const [k, [name, text, icon]] of Object.entries(MODES)) {
+  const b = document.createElement('button'); b.className = 'mode'; b.dataset.k = k; b.type = 'button';
+  b.innerHTML = `<svg viewBox="0 0 24 24">${icon}</svg><b>${name}</b><small>${text}</small>`; b.onclick = () => setMode(k); box.append(b);
+}
+function showMode() {
+  document.body.dataset.mode = mode(); document.body.classList.toggle('mirror', prefs.mirror);
+  document.querySelectorAll('.mode').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === mode()));
+  $('toMode').textContent = MODES[mode()][0]; $('shoot').setAttribute('aria-label', mode() === 'video' ? 'Aufnahme starten oder stoppen' : 'Foto auslösen');
+  $('sBox').hidden = mode() !== 'booth'; $('sOff').hidden = !running;
+  $('sSum').textContent = `Countdown ${prefs.count} s, speichert in ${{ download: 'Downloads', folder: 'deinen Ordner', app: 'der App' }[prefs.save]}`;
+}
+function setMode(k) {
+  if (k === mode()) return;
+  if (cam?.recording) { $('sDlg').close(); hint('Stoppe zuerst die Aufnahme.', 2500); return; }
+  booth.reset(); const was = mode(); prefs.mode = k; savePrefs(); showMode(); showPeak();
+  if (running) {
+    $('live').classList.remove('clean');
+    if (k === 'booth') levelOff(); else if (prefs.level && $('level').hidden) levelOn();
+    if (k === 'stream' && tally.frame) frameOn();
+    if (was === 'video') cam.movieMode(false).catch(e => log('Film aus:', e.message));
+    modeStart(cam); $('sDlg').close();
+  }
+  showState(); showTally(); layout(); if ($('sDlg').open) showBoothSettings();
+}
+/* Was beim Start eines Modus an der Kamera passieren muss */
+async function modeStart(c) {
+  try {
+    if (mode() === 'video') {
+      await c.movieMode(true);
+      if (cam === c && c.props.get(PROP.FixedMovie) === 0) hint('Stell den Foto/Film-Schalter der Kamera auf Film.', 5000);
+    } else if (mode() === 'booth') {
+      if (c.props.get(PROP.FixedMovie) === 1) hint('Stell den Foto/Film-Schalter der Kamera auf Foto.', 5000);
+      booth.count();
+    }
+  } catch (e) { log('Modus:', e.message); }
+}
+$('toMode').onclick = () => { showBoothSettings(); $('sDlg').showModal(); };
+$('sBooth').onclick = $('toMode').onclick;
+$('sClose').onclick = () => $('sDlg').close();
+$('sOff').onclick = () => { $('sDlg').close(); $('bOff').click(); };
+
+/* ---------- Video ---------- */
+let recSince = 0, recOn = false;
+const BATT = { 0: 'Akku schwach', 1: 'Akku 50 %', 2: 'Akku 100 %', 4: 'Akku 75 %', 5: 'Akku 25 %' };
+function showState() {
+  const on = !!cam?.recording;
+  if (on !== recOn) { recOn = on; recSince = on ? Date.now() : 0; showTally(); }
+  $('shoot').classList.toggle('on', on && mode() === 'video');
+  const t = Math.floor((Date.now() - recSince) / 1000), p = n => String(n).padStart(2, '0');
+  $('rec').textContent = on ? `AUFNAHME ${t >= 3600 ? Math.floor(t / 3600) + ':' : ''}${p(Math.floor(t / 60) % 60)}:${p(t % 60)}` : 'Keine Aufnahme';
+  $('batt').textContent = BATT[cam?.props.get(PROP.Battery)] ?? '';
+}
+setInterval(() => { if (running && mode() === 'video') showState(); }, 500);
+async function toggleRec(b) {
+  const on = !cam.recording; b.disabled = true; offAt = 0;
+  try { await cam.record(on); hint(on ? '' : 'Video ist auf der Speicherkarte', 2500); }
+  catch (e) { log('Aufnahme:', e.message); hint(e instanceof UserError ? e.message : 'Hat nicht geklappt: ' + e.message, 5000); }
+  finally { b.disabled = false; showState(); }
+}
+/* Histogramm aus dem Live-Bild: Helligkeit weiß, dazu Rot, Grün, Blau; Balken am Rand = Tiefen oder Lichter laufen zu */
+const tiny = Object.assign(document.createElement('canvas'), { width: 192, height: 128 }), tctx = tiny.getContext('2d', { willReadFrequently: true });
+let histAt = 0;
+function histogram() {
+  if (mode() !== 'video' || !prefs.hist || performance.now() - histAt < 120) return; histAt = performance.now();
+  tctx.drawImage(cv, 0, 0, 192, 128);
+  const d = tctx.getImageData(0, 0, 192, 128).data, N = 128, bins = [0, 1, 2, 3].map(() => new Float32Array(N));
+  let lo = 0, hi = 0; const total = d.length / 4;
+  for (let i = 0; i < d.length; i += 4) {
+    const y = .299 * d[i] + .587 * d[i + 1] + .114 * d[i + 2];
+    bins[0][y >> 1]++; bins[1][d[i] >> 1]++; bins[2][d[i + 1] >> 1]++; bins[3][d[i + 2] >> 1]++;
+    if (y < 4) lo++; if (Math.max(d[i], d[i + 1], d[i + 2]) > 251) hi++;
+  }
+  const c = $('hist'), g = c.getContext('2d'), W = c.width, H = c.height;
+  g.clearRect(0, 0, W, H); g.globalCompositeOperation = 'lighter';
+  /* Skala am 97. Perzentil, damit eine einzelne Spitze nicht alles plattdrückt */
+  const top = Math.max(total / N, Float32Array.from(bins[0]).sort()[Math.floor(N * .97)] * 1.15);
+  ['#9a9a9a', '#c0302c', '#2c9a3c', '#3463d0'].forEach((col, k) => {
+    g.fillStyle = col; g.beginPath(); g.moveTo(12, H);
+    for (let i = 0; i < N; i++) g.lineTo(12 + i / (N - 1) * (W - 24), H - Math.min(1, bins[k][i] / top) * (H - 10));
+    g.lineTo(W - 12, H); g.fill();
+  });
+  g.globalCompositeOperation = 'source-over';
+  if (lo / total > .01) { g.fillStyle = '#4db4ff'; g.fillRect(0, 0, 8, H); }
+  if (hi / total > .01) { g.fillStyle = '#ff3b3b'; g.fillRect(W - 8, 0, 8, H); }
+}
+function showHist() { $('hist').hidden = !prefs.hist; $('bHist').setAttribute('aria-pressed', !!prefs.hist); }
+$('bHist').onclick = () => { prefs.hist = !prefs.hist; savePrefs(); showHist(); };
+$('bZebra').onclick = () => { prefs.zebra = !prefs.zebra; hint(prefs.zebra ? 'Zebra: Streifen zeigen überbelichtete Stellen' : '', 2500); showPeak(); savePrefs(); };
+showHist();
+
+/* ---------- Fotos auf dem Gerät ----------
+   In der App liegt von jedem Foto eine verkleinerte Fassung für die Galerie. Das Original geht in den Ordner
+   oder zu den Downloads; klappt das nicht, bleibt es in der App, bis es gesichert ist. */
+const store = {
+  db: null,
+  open() {
+    return this.db ??= new Promise((ok, no) => {
+      const q = indexedDB.open('fotobox', 1);
+      q.onupgradeneeded = () => { q.result.createObjectStore('fotos', { keyPath: 'id' }); q.result.createObjectStore('meta'); };
+      q.onsuccess = () => ok(q.result); q.onerror = () => { this.db = null; no(q.error); };
+    });
+  },
+  async run(name, how, fn) {
+    const t = (await this.open()).transaction(name, how), q = fn(t.objectStore(name));
+    return new Promise((ok, no) => { t.oncomplete = () => ok(q?.result); t.onerror = t.onabort = () => no(t.error); });
+  },
+  all() { return this.run('fotos', 'readonly', s => s.getAll()); },
+  put(f) { return this.run('fotos', 'readwrite', s => s.put(f)); },
+  clear() { return this.run('fotos', 'readwrite', s => s.clear()); },
+  folder() { return this.run('meta', 'readonly', s => s.get('ordner')).catch(() => null); },
+  setFolder(h) { return this.run('meta', 'readwrite', s => s.put(h, 'ordner')); }
+};
+function offer(blob, name) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+async function folderReady(ask) {
+  const h = await store.folder(); if (!h) return null;
+  let p = await h.queryPermission({ mode: 'readwrite' });
+  if (p === 'prompt' && ask) p = await h.requestPermission({ mode: 'readwrite' }).catch(() => 'denied');
+  return p === 'granted' ? h : null;
+}
+/* true = Original ist außerhalb der App angekommen */
+async function saveOut(blob, name, ask = false) {
+  if (prefs.save === 'app') return false;
+  if (prefs.save === 'download') { offer(blob, name); return true; }
+  try {
+    const h = await folderReady(ask); if (!h) return false;
+    const w = await (await h.getFileHandle(name, { create: true })).createWritable();
+    await w.write(blob); await w.close(); return true;
+  } catch (e) { log('Ordner:', e.name, e.message); return false; }
+}
+async function keepPhoto(blob) {
+  const d = new Date(), p = n => String(n).padStart(2, '0');
+  const name = `Fotobox_${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}-${p(d.getMinutes())}-${p(d.getSeconds())}.jpg`;
+  const out = await saveOut(blob, name);
+  let view = blob;
+  try {
+    const b = await createImageBitmap(blob), f = Math.min(1, 1600 / Math.max(b.width, b.height)), c = document.createElement('canvas');
+    c.width = b.width * f; c.height = b.height * f; c.getContext('2d').drawImage(b, 0, 0, c.width, c.height); b.close();
+    view = await new Promise(r => c.toBlob(r, 'image/jpeg', .85)) || blob;
+  } catch (e) { log('Vorschau:', e.message); }
+  const rec = { id: d.getTime(), name, view, full: out ? null : blob };
+  try { await store.put(rec); }
+  catch (e) { log('Speicher:', e.name, e.message); if (!out) offer(blob, name); }      // Speicher voll: wenigstens herunterladen
+  return rec;
+}
+
+/* ---------- Fotobox ---------- */
+const booth = {
+  state: 'idle', run: 0, url: '',
+  show(state, text = '') {
+    this.state = state;
+    $('bIdle').hidden = state !== 'idle'; $('bCount').hidden = state !== 'count'; $('bText').hidden = state !== 'text'; $('bText').textContent = text;
+    $('bShow').hidden = $('bAgain').hidden = state !== 'photo'; $('bGal').hidden = $('bGear').hidden = state !== 'idle';
+  },
+  reset() { this.run++; this.show('idle'); if (this.url) { URL.revokeObjectURL(this.url); this.url = ''; } $('booth').classList.remove('flash'); },
+  async count() { try { const n = (await store.all()).length; $('bGal').textContent = n ? `Galerie (${n})` : 'Galerie'; } catch {} },
+  tap() { if (this.state === 'photo') this.reset(); else if (this.state === 'idle' && cam) this.shoot(); },
+  async shoot() {
+    const run = ++this.run, c = cam, on = () => run === this.run && cam === c;
+    /* Der Tipp darf Vollbild und Ordnerzugriff freischalten */
+    if (!document.fullscreenElement) document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+    if (prefs.save === 'folder') folderReady(true).catch(() => {});
+    navigator.storage?.persist?.().catch(() => {});
+    this.show('count');
+    for (let n = prefs.count; n > 0; n--) { $('bCount').textContent = n; await sleep(1000); if (!on()) return; }
+    this.show('text', 'Lächeln!'); $('booth').classList.remove('flash');
+    try {
+      const shot = c.takePhoto();
+      setTimeout(() => { if (on() && this.state === 'text') this.show('text', 'Dein Foto kommt …'); }, 1800);
+      const { blob } = await shot; if (!on()) { await keepPhoto(blob); return; }
+      $('booth').classList.add('flash');
+      this.url = URL.createObjectURL(blob); $('bShow').src = this.url; await $('bShow').decode().catch(() => {});
+      this.show('photo');
+      const saved = keepPhoto(blob).then(() => this.count());
+      await sleep(prefs.show * 1000); await saved;
+      if (on()) this.reset();
+    } catch (e) {
+      log('Fotobox:', e.message); if (!on()) return;
+      this.show('text', e instanceof UserError ? e.message : 'Das hat leider nicht geklappt. Versuch es noch einmal.');
+      await sleep(5000); if (on()) this.reset();
+    }
+  }
+};
+$('bAgain').onclick = () => booth.reset();
+/* Einstellungen nur mit langem Druck, damit Gäste sie nicht aus Versehen öffnen */
+let holdT = 0;
+$('bGear').onpointerdown = e => { e.currentTarget.classList.add('hold'); holdT = setTimeout(() => { $('bGear').classList.remove('hold'); $('toMode').click(); }, 1200); };
+$('bGear').onpointerup = $('bGear').onpointerleave = $('bGear').onpointercancel = e => { if ($('bGear').classList.contains('hold') && e.type === 'pointerup') hint('Für Einstellungen lange drücken', 1500); $('bGear').classList.remove('hold'); clearTimeout(holdT); };
+$('bGear').oncontextmenu = e => e.preventDefault();
+
+function seg(box, key, list, after) {
+  $(box).replaceChildren(...list.map(([v, t]) => {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.setAttribute('aria-pressed', prefs[key] === v);
+    b.onclick = () => { prefs[key] = v; savePrefs(); showMode(); showBoothSettings(); after?.(); }; return b;
+  }));
+}
+let clearAt = 0;
+async function showBoothSettings() {
+  showMode();
+  seg('oCount', 'count', [[3, '3 s'], [5, '5 s'], [10, '10 s']]);
+  seg('oShow', 'show', [[4, '4 s'], [8, '8 s'], [15, '15 s']]);
+  seg('oMirror', 'mirror', [[true, 'Ja'], [false, 'Nein']]);
+  const canFolder = 'showDirectoryPicker' in window;
+  seg('oSave', 'save', [['download', 'Downloads'], ...(canFolder ? [['folder', 'Ordner']] : []), ['app', 'Nur App']]);
+  $('sFolder').hidden = prefs.save !== 'folder';
+  const h = prefs.save === 'folder' ? await store.folder() : null, ready = h && await folderReady(false).catch(() => null);
+  $('sFolder').textContent = !h ? 'Ordner wählen' : ready ? 'Anderen Ordner wählen' : 'Zugriff erlauben';
+  $('sInfo').textContent = prefs.save === 'download' ? 'Fragt Chrome beim zweiten Foto, ob mehrere Dateien geladen werden dürfen: zulassen. Probier das vor der Feier aus.'
+    : prefs.save === 'app' ? 'Die Fotos liegen nur in dieser App. Löschst du die Browserdaten, sind sie dort weg. Auf der Speicherkarte bleiben sie.'
+    : !h ? 'Noch kein Ordner gewählt.' : ready ? `Fotos landen in „${h.name}“.` : `Für „${h.name}“ fehlt die Erlaubnis.`;
+  const all = await store.all().catch(() => []), open = all.filter(f => f.full);
+  $('sPend').hidden = !open.length || prefs.save === 'app'; $('sPend').textContent = `${open.length} ${open.length === 1 ? 'Foto' : 'Fotos'} jetzt sichern`;
+  $('sGal').hidden = $('sClear').hidden = !all.length; $('sClear').textContent = 'Galerie leeren'; clearAt = 0;
+}
+$('sFolder').onclick = async () => {
+  try {
+    if ($('sFolder').textContent === 'Zugriff erlauben') await folderReady(true);
+    else await store.setFolder(await showDirectoryPicker({ id: 'fotobox', mode: 'readwrite', startIn: 'pictures' }));
+  } catch (e) { if (e.name !== 'AbortError') { log('Ordnerwahl:', e.name, e.message); $('sInfo').textContent = 'Dieser Ordner geht nicht. Lege einen neuen Unterordner an, zum Beispiel Bilder/Fotobox.'; return; } }
+  showBoothSettings();
+};
+$('sPend').onclick = async () => {
+  $('sPend').disabled = true;
+  for (const f of (await store.all()).filter(f => f.full)) {
+    if (!await saveOut(f.full, f.name, true)) { $('sPend').disabled = false; $('sInfo').textContent = 'Sichern hat nicht geklappt. Prüfe den Ordner.'; return; }
+    await store.put({ ...f, full: null }); if (prefs.save === 'download') await sleep(400);
+  }
+  $('sPend').disabled = false; showBoothSettings();
+};
+$('sClear').onclick = async () => {
+  if (Date.now() - clearAt > 5000) {
+    clearAt = Date.now(); const n = (await store.all()).filter(f => f.full).length;
+    $('sClear').textContent = n ? `${n} ungesicherte wirklich löschen?` : 'Wirklich leeren?'; return;
+  }
+  await store.clear(); booth.count(); showBoothSettings();
+};
+/* Galerie */
+let urls = [], shown = null;
+async function openGallery() {
+  urls.forEach(URL.revokeObjectURL); urls = []; big(null);
+  const all = (await store.all().catch(() => [])).reverse(); $('gH').textContent = all.length ? 'Galerie' : 'Noch keine Fotos';
+  $('gGrid').replaceChildren(...all.map(f => {
+    const b = document.createElement('button'), i = new Image(), u = URL.createObjectURL(f.view); urls.push(u);
+    i.src = u; i.loading = 'lazy'; i.alt = 'Foto von ' + new Date(f.id).toLocaleTimeString('de', { hour: '2-digit', minute: '2-digit' }); b.append(i); b.onclick = () => big(f, u); return b;
+  }));
+  if (!$('gDlg').open) $('gDlg').showModal();
+}
+function big(f, u) {
+  shown = f; $('gBig').hidden = !f; $('gGrid').hidden = !!f; if (f) $('gBig').querySelector('img').src = u;
+  $('gShare').hidden = !f || !navigator.canShare?.({ files: [new File([f.view], f.name, { type: 'image/jpeg' })] });
+}
+$('bGal').onclick = $('sGal').onclick = openGallery;
+$('gClose').onclick = () => $('gDlg').close(); $('gBack').onclick = () => big(null);
+$('gLoad').onclick = () => offer(shown.full ?? shown.view, shown.name);
+$('gShare').onclick = () => navigator.share({ files: [new File([shown.full ?? shown.view], shown.name, { type: 'image/jpeg' })] }).catch(() => {});
+
+booth.show('idle'); showMode(); showPeak();
 
 if (!navigator.usb) {
   $('connect').disabled = true;
