@@ -1466,13 +1466,13 @@ async function showBoothSettings() {
   seg('oShow', 'show', [[4, '4 s'], [8, '8 s'], [15, '15 s']]);
   seg('oMirror', 'mirror', [[true, 'Ja'], [false, 'Nein']]);
   const canFolder = 'showDirectoryPicker' in window;
-  seg('oSave', 'save', [['download', 'Downloads'], ...(canFolder ? [['folder', 'Ordner']] : []), ['app', 'Nur App']]);
+  seg('oSave', 'save', [...(canFolder ? [['folder', 'Ordner']] : []), ['download', 'Downloads'], ['app', 'Nur App']]);
   $('sFolder').hidden = prefs.save !== 'folder';
   const h = prefs.save === 'folder' ? await store.folder() : null, ready = h && await folderReady(false).catch(() => null);
   $('sFolder').textContent = !h ? 'Ordner wählen' : ready ? 'Anderen Ordner wählen' : 'Zugriff erlauben';
-  $('sInfo').textContent = prefs.save === 'download' ? 'Fragt Chrome beim zweiten Foto, ob mehrere Dateien geladen werden dürfen: zulassen. Probier das vor der Feier aus.'
+  $('sInfo').textContent = prefs.save === 'download' ? (canFolder ? 'Chrome meldet jeden Download einzeln. Ohne Meldungen geht es mit „Ordner“.' : 'Chrome meldet jeden Download einzeln.') + ' Fragt Chrome beim zweiten Foto, ob mehrere Dateien geladen werden dürfen: zulassen.'
     : prefs.save === 'app' ? 'Die Fotos liegen nur in dieser App. Löschst du die Browserdaten, sind sie dort weg. Auf der Speicherkarte bleiben sie.'
-    : !h ? 'Noch kein Ordner gewählt.' : ready ? `Fotos landen in „${h.name}“.` : `Für „${h.name}“ fehlt die Erlaubnis.`;
+    : !h ? 'Wähle einmal einen Ordner, zum Beispiel einen neuen Ordner „Fotobox“ unter Bilder. Bis dahin bleiben die Fotos in der App.' : ready ? `Fotos landen in „${h.name}“.` : `Für „${h.name}“ fehlt die Erlaubnis.`;
   const all = await store.all().catch(() => []), open = all.filter(f => f.full);
   $('sPend').hidden = !open.length || prefs.save === 'app'; $('sPend').textContent = `${open.length} ${open.length === 1 ? 'Foto' : 'Fotos'} jetzt sichern`;
   $('sGal').hidden = $('sClear').hidden = !all.length; $('sClear').textContent = 'Galerie leeren'; clearAt = 0;
