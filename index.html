@@ -23,11 +23,16 @@ button:disabled{opacity:.35}
 h1{font-size:30px;line-height:1.15;letter-spacing:-.02em}
 ol{padding-left:22px;display:grid;gap:10px;color:var(--mute)}
 ol b{color:var(--text);font-weight:600}
+#pull{position:fixed;z-index:9;top:0;left:0;right:0;height:64px;display:grid;place-items:center;transform:translateY(-64px);pointer-events:none}
+#pull span{background:var(--line);padding:9px 18px;border-radius:999px;font-size:15px}
+#pull.ready span{background:#fff;color:#111}
+#ver{color:var(--mute);font-size:13px;text-align:center}
+#conn{color:#7fe08f;font-weight:600;margin-top:-10px}#conn::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;background:currentColor;margin-right:9px}
 #msg{background:#2a1516;border-left:4px solid var(--red);padding:12px 14px;border-radius:0 10px 10px 0;white-space:pre-line}
 
 #live{position:fixed;inset:0;display:flex;flex-direction:column;background:#000}
 #view{flex:1;min-height:0;min-width:0;position:relative;display:grid;place-items:center;overflow:hidden}
-#stage{position:absolute;overflow:hidden}
+#stage{position:absolute;overflow:hidden;container-type:size}
 canvas{width:100%;height:100%;display:block}
 #peak{position:absolute;inset:0;pointer-events:none}
 #grid{position:absolute;inset:0;pointer-events:none;
@@ -44,9 +49,9 @@ canvas{width:100%;height:100%;display:block}
 .tool{padding:0;min-width:0;flex:1 1 0;max-width:72px;min-height:56px;border-radius:12px;font-size:12px;color:var(--mute);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
 .tool svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .tool[aria-pressed=true]{color:var(--text);background:var(--panel)}
-#shoot{width:64px;height:64px;border-radius:50%;border:4px solid #fff;padding:5px;flex:none}
-#shoot::before{content:"";display:block;width:100%;height:100%;border-radius:50%;background:var(--red)}
-#shoot:active::before{transform:scale(.88)}
+#shoot,#shoot2{width:64px;height:64px;border-radius:50%;border:4px solid #fff;padding:5px;flex:none}
+#shoot::before,#shoot2::before{content:"";display:block;width:100%;height:100%;border-radius:50%;background:var(--red)}
+#shoot:active::before,#shoot2:active::before{transform:scale(.88)}
 /* Tally: Rahmen um das Bild plus Schild mit Text, damit es nicht nur an der Farbe hängt */
 #view.t{--t:#4a4f53}
 #view.program{--t:#e01b1b}#view.preview{--t:#12a62b}
@@ -113,10 +118,12 @@ dialog input{width:100%;min-height:52px;font:inherit;font-size:18px;color:inheri
 .mode b{font-weight:650;line-height:1.2;align-self:end}.mode small{color:var(--mute);font-size:14px;line-height:1.25;align-self:start}
 .mode[aria-pressed=true]{border-color:#fff}
 details{color:var(--mute)}summary::before{content:"▸";margin-right:10px}details[open] summary::before{content:"▾"}
-body:not([data-mode=video]) #batt{display:none}
-[data-mode=video] #full{top:56px}[data-mode=video] #menu{top:56px}[data-mode=video] #zero{top:108px}summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var(--text)}
+body:not([data-pro]) #batt{display:none}
+[data-pro] #full{top:56px}[data-pro] #menu{top:56px}[data-pro] #zero{top:108px}summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var(--text)}
 body:not([data-mode=stream]) :is(#tFrame,#mask,#tPick,#pick,#tOpen){display:none!important}
-body:not([data-mode=video]) :is(#bHist,#bZebra,#rec,#hist){display:none!important}
+body:not([data-pro]) :is(#bHist,#bZebra,#hist,#side,#shoot2){display:none!important}
+body:not([data-mode=video]) :is(#rec,#iso2){display:none!important}
+body:not([data-mode=photo]) :is(#bTimer,#tBox,#pCount){display:none!important}
 body:not([data-mode=booth]) :is(#sBooth,#booth){display:none!important}
 #toMode{color:var(--text);text-decoration:underline;text-underline-offset:3px;min-height:32px;margin:-6px 0;padding:0 6px}
 /* Video: Balken oben und roter Rahmen zeigen die Aufnahme */
@@ -127,22 +134,27 @@ body:not([data-mode=booth]) :is(#sBooth,#booth){display:none!important}
 @keyframes blink{from{opacity:1}to{opacity:.15}}
 /* Histogramm, native ISO und Werte liegen neben dem Bild; layout() hält den Platz dafür frei */
 #hist{position:absolute;z-index:2;left:18px;bottom:18px;width:180px;height:76px;background:#15181a;border-radius:8px;pointer-events:none}
-body:not([data-mode=video]) :is(#iso2,#side){display:none!important}
 #iso2{position:absolute;z-index:2;right:18px;bottom:18px;display:grid;grid-template-columns:64px 64px;gap:6px}
 #iso2::before{content:"ISO nativ";grid-column:1/-1;font-size:13px;color:var(--mute);line-height:1.2}
 #iso2 button{height:48px;border-radius:10px;background:var(--line);font-weight:650}
 #iso2 button[aria-pressed=true]{background:#fff;color:#111}
 #live.withexp:not(.clean) #hist{bottom:auto;top:56px}#live.withexp:not(.clean) #iso2{bottom:auto;top:108px}
 #live.tight :is(#hist,#iso2){display:none}
+#shoot2{display:none;position:absolute;z-index:3;left:calc(50% - 32px);bottom:236px}
+#live.clean #shoot2{display:block}
+body[data-mode=photo] #bar{grid-template-columns:repeat(5,1fr)}
+#tBox{position:absolute;z-index:4;left:50%;bottom:16px;transform:translateX(-50%);width:min(420px,calc(100% - 32px));background:#0b0c0df2;border-radius:14px;padding:10px 14px}
+#pCount{position:absolute;inset:0;display:grid;place-items:center;font-size:44cqmin;font-weight:800;line-height:1;color:#fffc;text-shadow:0 0 .1em #000c;font-variant-numeric:tabular-nums;pointer-events:none}
 #side{display:none;position:absolute;z-index:3;left:18px;right:18px;bottom:18px;grid-template-columns:repeat(3,1fr);gap:10px}
 #live.clean #side{display:grid}
 #side .ctl{grid-template-columns:1fr 1fr;gap:4px}#side .ctl :is(span,select){grid-column:1/-1}
 #side .ctl span{order:0;font-size:13px;line-height:1.2}#side select{order:1;height:40px}#side button{order:2;height:44px}
 #live.clean #hist{bottom:140px}#live.clean #iso2{bottom:140px}
-[data-mode=video] #shoot::before{border-radius:50%;transition:all .15s}
-[data-mode=video] #shoot.on::before{border-radius:6px;transform:scale(.6)}
-[data-mode=video] #bar{display:grid;grid-template-columns:repeat(4,1fr);justify-items:center;gap:4px}
-[data-mode=video] #bar .tool{width:100%;order:1}[data-mode=video] #shoot{grid-column:1/-1}
+[data-pro] :is(#shoot,#shoot2)::before{transition:all .15s}
+[data-mode=photo] :is(#shoot,#shoot2):not(.on)::before{background:#fff}
+[data-pro] :is(#shoot,#shoot2).on::before{border-radius:6px;transform:scale(.6)}
+[data-pro] #bar{display:grid;grid-template-columns:repeat(4,1fr);justify-items:center;gap:4px}
+[data-pro] #bar .tool{width:100%;order:1}[data-pro] #shoot{grid-column:1/-1}
 /* Fotobox */
 [data-mode=booth] :is(#info,#bar,#exp,#full,#menu,#zero,#grid,#level,#af,#peak,#tally){display:none!important}
 [data-mode=booth].mirror #cv{transform:scaleX(-1)}
@@ -163,10 +175,11 @@ body:not([data-mode=video]) :is(#iso2,#side){display:none!important}
 .opt{flex-wrap:wrap;padding:6px 0;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;border-top:1px solid var(--line)}
 .seg{display:flex;gap:4px}.seg button{white-space:nowrap;min-width:48px;min-height:44px;padding:0 12px;border-radius:10px;background:var(--panel);border:2px solid transparent}
 .seg button[aria-pressed=true]{border-color:#fff}
-#sDlg .timer{display:grid;grid-template-columns:52px 1fr 52px;gap:4px 12px;padding:10px 0}
+#sDlg .timer,#tBox .timer{display:grid;grid-template-columns:52px 1fr 52px;gap:4px 12px;padding:10px 0}
 .timer label{grid-column:1/3;margin:0;font-weight:400}.timer output{text-align:right;font-weight:650;white-space:nowrap;justify-self:end}
 .timer button{height:48px;border-radius:10px;background:var(--line);font-size:24px;line-height:1}
-.timer input{min-height:48px;padding:0;border:0;background:none;accent-color:var(--red)}
+#tBox .timer{border:0;padding:0}
+.timer input{width:100%;min-height:48px;padding:0;border:0;background:none;accent-color:var(--red)}
 #bStop{align-self:end;margin-bottom:7vh;padding:10px 24px;border-radius:999px;background:#000b;font-size:clamp(17px,3.4vmin,30px)}
 #sDlg h3{font-size:17px;margin:18px 0 8px}
 #gDlg{width:calc(100vw - 24px);max-width:1100px}
@@ -178,14 +191,16 @@ body:not([data-mode=video]) :is(#iso2,#side){display:none!important}
 @media (orientation:landscape){
   #start{max-width:900px}
   #info{max-width:calc(50% - 76px);overflow:hidden;white-space:nowrap}
-  [data-mode=video] :is(#full,#menu){top:20px}[data-mode=video] #zero{top:72px}
-  [data-mode=video] #fps{display:none}
-  #modes2{grid-template-columns:repeat(3,1fr)}#modes2 small{display:none}
-  #modes{grid-template-columns:repeat(3,1fr)}
+  [data-pro] :is(#full,#menu){top:20px}[data-pro] #zero{top:72px}
+  [data-pro] #fps{display:none}
+  #modes2{grid-template-columns:repeat(2,1fr)}#modes2 small{display:none}
+  #modes{grid-template-columns:repeat(4,1fr)}
   .mode{grid-template-columns:1fr;row-gap:2px;align-content:start}.mode svg{grid-row:auto}
-  [data-mode=video] #bar{grid-template-columns:58px 58px}
-  [data-mode=video] #shoot{order:0}
-  [data-mode=video] .tool{min-height:46px}
+  [data-pro] #bar{grid-template-columns:58px 58px}
+  [data-pro] #shoot{order:0}
+  body[data-mode=photo] #bar{grid-template-columns:58px 58px}
+  #shoot2{left:42px;bottom:auto;top:122px;width:56px;height:56px}
+  [data-pro] .tool{min-height:46px}
   #hist{width:104px;height:64px}
   #iso2{right:auto;left:18px;bottom:92px;grid-template-columns:50px 50px;gap:4px}#iso2 button{height:44px;font-size:14px}
   #live.withexp:not(.clean) #hist{top:40px}#live.withexp:not(.clean) #iso2{top:112px}
@@ -196,7 +211,7 @@ body:not([data-mode=video]) :is(#iso2,#side){display:none!important}
   #rec{left:18px;top:44px;transform:none;width:104px;padding:5px 4px 6px;border-radius:10px;font-size:13px;line-height:1.25;white-space:normal;text-align:center}
   #view.rec #rec::before{width:9px;height:9px;margin-right:5px}
   #live.clean #rec{top:70px}#live.withexp:not(.clean) #rec{top:184px}
-  [data-mode=video] #live.clean #menu{right:auto;left:18px;top:18px}
+  [data-pro] #live.clean #menu{right:auto;left:18px;top:18px}
   #exp{grid-template-columns:repeat(3,1fr);gap:4px 14px}
   .ctl{grid-template-columns:44px 1fr 44px}.ctl span{grid-column:1/-1;line-height:1}
   .ctl.iso{grid-template-columns:44px 1fr 44px 56px}#exp{grid-template-columns:1fr 1fr 1.35fr!important}
@@ -205,7 +220,7 @@ body:not([data-mode=video]) :is(#iso2,#side){display:none!important}
   #live{flex-direction:row}
   #info{position:absolute;z-index:2;top:0;left:0;background:none;text-shadow:0 1px 3px #000;gap:16px}
   #bar{display:grid;grid-template-columns:58px 58px;align-content:space-evenly;justify-items:center;padding:4px max(4px,env(safe-area-inset-right)) 4px 4px}
-  #shoot{order:1;grid-column:1/-1}#bExp,#bOff{order:2}
+  #shoot{order:1;grid-column:1/-1}#bExp,#bBack{order:2}
   #view{order:0}#bar{order:1}
   #tPick{top:44px}
   .tool{min-height:50px;width:58px;gap:2px}
@@ -217,8 +232,10 @@ body:not([data-mode=video]) :is(#iso2,#side){display:none!important}
 </style>
 </head>
 <body>
+<div id="pull" role="status"><span>Zum Aktualisieren ziehen</span></div>
 <main id="start">
   <h1>Kamera-Monitor</h1>
+  <p id="conn" role="status" hidden></p>
   <div id="modes" role="group" aria-label="Modus"></div>
   <details id="help"><summary>So verbindest du die Kamera</summary>
   <ol>
@@ -229,10 +246,12 @@ body:not([data-mode=video]) :is(#iso2,#side){display:none!important}
   </details>
   <p id="msg" role="alert" hidden></p>
   <button class="primary" id="connect">Verbinden</button>
+  <button class="link" id="bOff" hidden>Kamera trennen</button>
   <button class="second" id="tOpen">Tally-Licht<small id="tSum">Nicht eingerichtet</small></button>
   <button class="second" id="sBooth">Fotobox einstellen<small id="sSum"></small></button>
   <button class="link" id="demo">Demo ohne Kamera ansehen</button>
   <button class="link" id="diag">Diagnose kopieren</button>
+  <p id="ver"></p>
 </main>
 
 <section id="live" hidden>
@@ -241,7 +260,7 @@ body:not([data-mode=video]) :is(#iso2,#side){display:none!important}
     <div id="mask" hidden></div>
     <div id="stage"><canvas id="cv"></canvas><canvas id="peak" hidden></canvas><div id="grid" hidden></div>
       <div id="af"></div>
-      <div id="level" hidden><i id="fixL"></i><i id="line"></i><i id="fixR"></i><span id="deg"></span></div></div>
+      <div id="level" hidden><i id="fixL"></i><i id="line"></i><i id="fixR"></i><span id="deg"></span></div><div id="pCount" hidden></div></div>
     <div id="pick" hidden><span>Tippe deine Kamera an. Wird die Fläche farbig oder grau, tippe auf Fertig.</span><button id="pickOk">Fertig</button></div>
     <button id="tPick" hidden>Tally wählen</button>
     <button id="full"><svg viewBox="0 0 24 24"><path d="M9 4H4v5M15 4h5v5M20 15v5h-5M4 15v5h5"/></svg>Vollbild</button>
@@ -253,6 +272,9 @@ body:not([data-mode=video]) :is(#iso2,#side){display:none!important}
     <canvas id="hist" width="400" height="168" hidden></canvas>
     <div id="iso2" role="group" aria-label="Native ISO"><button data-iso="96">800</button><button data-iso="120">6400</button></div>
     <div id="side"></div>
+    <button id="shoot2" aria-label="Auslösen"></button>
+    <div id="tBox" hidden><div class="opt timer"><label for="tIn">Selbstauslöser</label><output id="tInV" for="tIn"></output>
+      <button type="button" id="tLess" aria-label="Eine Sekunde weniger">−</button><input type="range" id="tIn" min="0" max="30" step="1"><button type="button" id="tMore" aria-label="Eine Sekunde mehr">+</button></div></div>
     <div id="booth">
       <span id="bIdle">Tippe für ein Foto</span><span id="bCount" hidden></span><span id="bStop" hidden>Zum Abbrechen tippen</span><span id="bText" role="status" hidden></span>
       <img id="bShow" alt="Dein Foto" hidden><button id="bAgain" hidden>Weiter</button>
@@ -270,7 +292,8 @@ body:not([data-mode=video]) :is(#iso2,#side){display:none!important}
     <button id="shoot" aria-label="Foto auslösen"></button>
     <button class="tool" id="bAf"><svg viewBox="0 0 24 24"><path d="M3 8V4h4M17 4h4v4M21 16v4h-4M7 20H3v-4"/><circle cx="12" cy="12" r="2.5"/></svg>Fokus</button>
     <button class="tool" id="bExp" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>Werte</button>
-    <button class="tool" id="bOff"><svg viewBox="0 0 24 24"><path d="M12 3v8M6.5 6.5a8 8 0 1 0 11 0"/></svg>Trennen</button>
+    <button class="tool" id="bTimer" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V9.5M10 3h4M18 6.5l1.5 1.5"/></svg><span id="tLab">Timer</span></button>
+    <button class="tool" id="bBack"><svg viewBox="0 0 24 24"><path d="M20 12H5M11 5l-7 7 7 7"/></svg>Zurück</button>
   </div>
 </section>
 
@@ -301,7 +324,7 @@ body:not([data-mode=video]) :is(#iso2,#side){display:none!important}
     <p id="sInfo" role="status"></p>
     <div class="acts"><button id="sFolder" hidden>Ordner wählen</button><button id="sPend" hidden></button><button id="sGal">Galerie öffnen</button><button id="sClear">Galerie leeren</button></div>
   </section>
-  <div class="row"><button class="link" id="sOff">Trennen</button><button class="link" id="sClose">Schließen</button></div>
+  <div class="row"><button class="link" id="sOff">Zur Startseite</button><button class="link" id="sClose">Schließen</button></div>
 </dialog>
 
 <dialog id="gDlg" aria-labelledby="gH">
@@ -846,13 +869,13 @@ const tally = {
 };
 
 /* Einstellungen der Anzeige merken */
-const prefs = { grid: false, level: false, zero: 0, peak: 0, mode: 'stream', hist: true, zebra: false, count: 3, show: 8, mirror: true, save: 'download' };
+const prefs = { grid: false, level: false, zero: 0, peak: 0, mode: 'stream', hist: true, zebra: false, count: 3, timer: 0, show: 8, mirror: true, save: 'download' };
 try { Object.assign(prefs, JSON.parse(localStorage.getItem('anzeige'))); } catch {}
 const savePrefs = () => { try { localStorage.setItem('anzeige', JSON.stringify(prefs)); } catch {} };
-const mode = () => prefs.mode;
+const mode = () => prefs.mode, pro = () => mode() === 'video' || mode() === 'photo';   // pro = Bild mit Histogramm und Werten am Rand
 
 /* ---------- Oberfläche ---------- */
-let cam = null, running = false, wake = null, frames = 0, fpsTimer = 0, hintTimer = 0;
+let cam = null, running = false, home = false, wake = null, frames = 0, fpsTimer = 0, hintTimer = 0;
 const cv = $('cv'), ctx = cv.getContext('2d', { alpha: false });
 
 function showMsg(t) { $('msg').textContent = t || ''; $('msg').hidden = !t; }
@@ -863,9 +886,9 @@ function hint(t, ms = 0) {
 }
 function layout() {
   const v = $('view'), a = cv.width / cv.height; if (!v.clientWidth) return;
-  const rim = mode() === 'booth' ? 0 : mode() === 'video' ? 24 : tally.frame ? 28 : tally.state() ? 24 : 0;   // Platz für den Tally-Rahmen, damit er nichts vom Bild verdeckt
+  const rim = mode() === 'booth' ? 0 : tally.frame ? 28 : tally.state() ? 24 : 0;   // Platz für den Tally-Rahmen, damit er nichts vom Bild verdeckt
   const W = v.clientWidth, H = v.clientHeight, st = $('stage').style;
-  if (mode() !== 'video') {
+  if (!pro()) {
     const w = Math.min(W - rim, (H - rim) * a);
     st.width = w + 'px'; st.height = w / a + 'px'; st.left = st.top = ''; return;
   }
@@ -874,7 +897,7 @@ function layout() {
   let l = 12, rt = 12, t = 12, b = 12;
   if (W > H) { $('live').classList.remove('tight'); l = 128; if (clean) rt = 128; }
   else {
-    if (open) { t = 186; b = $('exp').offsetHeight + 20; } else { t = 44; b = clean ? 228 : 106; }
+    if (open) { t = 186; b = $('exp').offsetHeight + 20; } else { t = 44; b = clean ? 312 : 106; }
     const tight = H - t - b < 140; $('live').classList.toggle('tight', tight); if (tight) { t = 44; b = open ? b : 12; if (H - t - b < 140) b = 12; }
   }
   let w = Math.min(W - 24, (H - 24) * a), h = w / a, x = (W - w) / 2, y = (H - h) / 2;
@@ -955,6 +978,7 @@ async function loop(c) {
   hint('Warte auf Live-Bild …');
   while (running && cam === c) {
     if (document.hidden) { await sleep(300); if (!c.pause) await c.keepAlive(); continue; }
+    if (home) { await sleep(400); since = Date.now(); if (!c.pause) try { await c.events(); await c.keepAlive(); errors = 0; } catch (e) { if (!c.ptp.dev.opened || ++errors > 10) { await stop('Die Verbindung zur Kamera ist abgebrochen.\nPrüfe Kabel und Akku und verbinde neu.'); return; } } continue; }
     if (c.pause) { await sleep(80); since = Date.now(); continue; }   // Foto wird gerade gemacht und übertragen
     try {
       if (wait || n++ % 5 === 0) await c.events();
@@ -982,7 +1006,7 @@ async function loop(c) {
 }
 
 function enter(c) {
-  cam = c; running = true; frames = 0; c.onexposure = showExposure;
+  cam = c; running = true; home = false; frames = 0; c.onexposure = showExposure;
   $('name').textContent = c.info.model; $('fps').textContent = '';
   $('start').hidden = true; $('live').hidden = false; $('live').classList.remove('clean');
   fpsTimer = setInterval(() => { $('fps').textContent = frames + ' Bilder/s'; frames = 0; if (c instanceof DemoCam) showTally(); }, 1000);
@@ -1008,13 +1032,13 @@ async function start() {
       ? 'Keine Kamera ausgewählt. War die Liste leer, prüfe: Kamera an, WLAN an der Kamera aus, Kabel überträgt Daten (nicht nur Strom).'
       : e instanceof UserError ? e.message
       : 'Verbindung fehlgeschlagen (' + e.message + ').\nKamera aus- und einschalten, Kabel neu einstecken, noch einmal versuchen.');
-  } finally { $('connect').disabled = false; $('connect').textContent = 'Verbinden'; }
+  } finally { $('connect').disabled = false; showHome(); }
 }
 
 async function stop(message) {
   const c = cam; if (!c) return;
-  cam = null; running = false; clearInterval(fpsTimer); hint(''); levelOff(); showTally(); booth.reset(); recSince = 0; $('view').classList.remove('rec'); $('sDlg').close(); $('gDlg').close();
-  $('live').hidden = true; $('start').hidden = false; showMsg(message);
+  cancelCount(); cam = null; running = false; home = false; clearInterval(fpsTimer); hint(''); levelOff(); showTally(); booth.reset(); recSince = 0; $('view').classList.remove('rec'); $('sDlg').close(); $('gDlg').close();
+  $('live').hidden = true; $('start').hidden = false; showMode(); showHome(); showMsg(message);
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   try { await wake?.release(); } catch {}
   $('connect').disabled = true;
@@ -1029,12 +1053,34 @@ async function action(btn, text, done, fn) {
   finally { btn.disabled = false; }
 }
 
-$('connect').onclick = start;
+$('connect').onclick = () => running ? goLive() : start();
 let offAt = 0;
-$('bOff').onclick = () => {
+function disconnect() {
   if (cam?.recording && Date.now() - offAt > 3000) { offAt = Date.now(); hint('Die Aufnahme läuft. Zum Stoppen und Trennen noch einmal tippen.', 3000); return; }
   stop('');
-};
+}
+$('bOff').onclick = disconnect;
+/* Startseite bei bestehender Verbindung */
+function showHome() {
+  $('conn').hidden = $('bOff').hidden = !running; $('help').hidden = $('demo').hidden = running;
+  $('conn').textContent = running ? 'Verbunden mit ' + cam.info.model : '';
+  $('connect').textContent = running ? 'Zum Live-Bild' : 'Verbinden';
+}
+function goHome() {
+  if (!cam) return;
+  if (cam.recording) { hint('Stoppe zuerst die Aufnahme.', 2500); return; }
+  cancelCount(); booth.reset(); levelOff(); hint(''); home = true;
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  $('live').hidden = true; $('start').hidden = false; showMsg(''); showMode(); showHome(); scrollTo(0, 0);
+}
+function goLive() {
+  if (!cam) return;
+  home = false; $('start').hidden = true; $('live').hidden = false; $('live').classList.remove('clean');
+  if (mode() === 'stream' && tally.frame) frameOn();
+  if (prefs.level && mode() !== 'booth') levelOn();
+  showState(); showTally(); showExposure(); layout(); modeStart(cam);
+}
+$('bBack').onclick = goHome;
 
 function showGrid() { $('grid').hidden = !prefs.grid; $('bGrid').setAttribute('aria-pressed', prefs.grid); }
 $('bGrid').onclick = () => { prefs.grid = !prefs.grid; savePrefs(); showGrid(); };
@@ -1043,7 +1089,7 @@ showGrid();
 /* Peaking: jeder Tipp schaltet eine Stufe weiter */
 const PEAK = [['aus'], ['normal', .14, .55], ['empfindlich', .08, .5], ['nur starke Kanten', .26, .55]];
 function showPeak() {
-  const zebra = prefs.zebra && mode() === 'video';
+  const zebra = prefs.zebra && pro();
   if ((prefs.peak || zebra) && !peaking.gl && !peaking.init()) { prefs.peak = 0; prefs.zebra = false; hint('Peaking kann dieses Gerät nicht darstellen.', 3000); }
   if (!PEAK[prefs.peak]) prefs.peak = 0;
   [, peaking.limit = .14, peaking.sharp = .55] = PEAK[prefs.peak];
@@ -1147,11 +1193,11 @@ async function change(prop, value) {
   }
   wanted.clear(); sending = false; showExposure();
 }
-$('bExp').onclick = () => { const x = $('exp'); x.hidden = !x.hidden; $('live').classList.toggle('withexp', !x.hidden); $('bExp').setAttribute('aria-pressed', !x.hidden); showExposure(); layout(); };
+$('bExp').onclick = () => { $('tBox').hidden = true; $('bTimer').setAttribute('aria-pressed', false); const x = $('exp'); x.hidden = !x.hidden; $('live').classList.toggle('withexp', !x.hidden); $('bExp').setAttribute('aria-pressed', !x.hidden); showExposure(); layout(); };
 
 /* Tippen aufs Bild: Menü weg und Vollbild, noch einmal: Menü wieder da */
 async function setClean(on) {
-  $('live').classList.toggle('clean', on); layout();
+  $('live').classList.toggle('clean', on); if (on) { $('tBox').hidden = true; $('bTimer').setAttribute('aria-pressed', false); } layout();
   if (on) {
     hint('Aufs Bild tippen setzt den Fokus', 2500);
     if (!document.fullscreenElement) try { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); } catch {}
@@ -1196,7 +1242,8 @@ async function tapFocus(fx, fy) {
 }
 $('view').onclick = e => {
   if (mode() === 'booth') { if (!e.target.closest('button')) booth.tap(); return; }
-  if (e.target.closest('button,select,#exp,#side,#iso2')) return;
+  if (e.target.closest('button,select,#exp,#side,#iso2,#tBox')) return;
+  if (counting) { cancelCount(); hint('Abgebrochen', 1500); return; }
   const q = $('stage').getBoundingClientRect(), x = (e.clientX - q.left) / q.width, y = (e.clientY - q.top) / q.height;
   if (x >= 0 && x <= 1 && y >= 0 && y <= 1) tapFocus(x, y);
 };
@@ -1205,7 +1252,7 @@ document.addEventListener('fullscreenchange', () => { if (!document.fullscreenEl
 $('demo').onclick = () => { showMsg(''); enter(new DemoCam()); };
 $('bAf').onclick = e => action(e.currentTarget, 'Fokussiere …', '', () => cam.focus());
 let armed = 0;
-$('shoot').onclick = e => mode() === 'video' ? toggleRec(e.currentTarget) : tally.frame && Date.now() - armed > 3000
+$('shoot').onclick = e => mode() === 'video' ? toggleRec(e.currentTarget) : mode() === 'photo' ? photo(e.currentTarget) : tally.frame && Date.now() - armed > 3000
   ? (armed = Date.now(), hint('Bist du auf Sendung? Zum Auslösen noch einmal tippen.', 3000))
   : tally.state()?.cls === 'program'
   ? hint('Auf Sendung: Auslöser gesperrt, ein Foto würde das Bild unterbrechen.', 3000)
@@ -1291,24 +1338,27 @@ showTally();
 const MODES = {
   stream: ['Livestream', 'Live-Bild mit Tally-Rahmen', '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M8 21h8"/><circle cx="12" cy="12" r="2.5"/>'],
   video: ['Video', 'Aufnahme starten, Histogramm, Zebra', '<rect x="2" y="6" width="13" height="12" rx="2"/><path d="M15 10.5l7-4v11l-7-4"/>'],
-  booth: ['Fotobox', 'Tippen, Countdown, Foto aufs Gerät', '<path d="M4 7h4l1.5-2h5L16 7h4v12H4z"/><circle cx="12" cy="13" r="3.5"/>']
+  photo: ['Foto', 'Selbstauslöser, Werte, Histogramm', '<path d="M4 7h4l1.5-2h5L16 7h4v12H4z"/><circle cx="12" cy="13" r="3.5"/>'],
+  booth: ['Fotobox', 'Tippen, Countdown, Foto aufs Gerät', '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 14.5c1 1.6 2.4 2.4 4 2.4s3-.8 4-2.4M9 9v.5M15 9v.5"/>']
 };
 for (const box of [$('modes'), $('modes2')]) for (const [k, [name, text, icon]] of Object.entries(MODES)) {
   const b = document.createElement('button'); b.className = 'mode'; b.dataset.k = k; b.type = 'button';
-  b.innerHTML = `<svg viewBox="0 0 24 24">${icon}</svg><b>${name}</b><small>${text}</small>`; b.onclick = () => setMode(k); box.append(b);
+  b.innerHTML = `<svg viewBox="0 0 24 24">${icon}</svg><b>${name}</b><small>${text}</small>`; b.onclick = () => { setMode(k); if (running && home && !$('sDlg').open) goLive(); }; box.append(b);
 }
 function showMode() {
-  document.body.dataset.mode = mode(); document.body.classList.toggle('mirror', prefs.mirror);
+  document.body.dataset.mode = mode(); document.body.toggleAttribute('data-pro', pro()); document.body.classList.toggle('mirror', prefs.mirror);
   document.querySelectorAll('.mode').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === mode()));
-  $('toMode').textContent = MODES[mode()][0]; $('shoot').setAttribute('aria-label', mode() === 'video' ? 'Aufnahme starten oder stoppen' : 'Foto auslösen');
-  $('sBox').hidden = mode() !== 'booth'; $('sOff').hidden = !running;
+  $('toMode').textContent = MODES[mode()][0]; $('shoot').setAttribute('aria-label', mode() === 'video' ? 'Aufnahme starten oder stoppen' : 'Foto auslösen'); $('shoot2').setAttribute('aria-label', $('shoot').getAttribute('aria-label'));
+  $('sBox').hidden = mode() !== 'booth'; $('sOff').hidden = !running || home;
   $('sSum').textContent = `${prefs.count ? `Countdown ${prefs.count} s` : 'Ohne Countdown'}, speichert in ${{ download: 'Downloads', folder: 'deinen Ordner', app: 'der App' }[prefs.save]}`;
 }
 function setMode(k) {
   if (k === mode()) return;
   if (cam?.recording) { $('sDlg').close(); hint('Stoppe zuerst die Aufnahme.', 2500); return; }
+  cancelCount(); $('tBox').hidden = true; $('bTimer').setAttribute('aria-pressed', false);
   booth.reset(); const was = mode(); prefs.mode = k; savePrefs(); showMode(); showPeak();
-  if (running) {
+  if (running && home) { if (was === 'video') cam.movieMode(false).catch(e => log('Film aus:', e.message)); }
+  else if (running) {
     $('live').classList.remove('clean');
     if (k === 'booth') levelOff(); else if (prefs.level && $('level').hidden) levelOn();
     if (k === 'stream' && tally.frame) frameOn();
@@ -1323,16 +1373,16 @@ async function modeStart(c) {
     if (mode() === 'video') {
       await c.movieMode(true);
       if (cam === c && c.props.get(PROP.FixedMovie) === 0) hint('Stell den Foto/Film-Schalter der Kamera auf Film.', 5000);
-    } else if (mode() === 'booth') {
+    } else if (mode() === 'booth' || mode() === 'photo') {
       if (c.props.get(PROP.FixedMovie) === 1) hint('Stell den Foto/Film-Schalter der Kamera auf Foto.', 5000);
-      booth.count();
+      if (mode() === 'booth') booth.count();
     }
   } catch (e) { log('Modus:', e.message); }
 }
 $('toMode').onclick = () => { showBoothSettings(); $('sDlg').showModal(); };
 $('sBooth').onclick = $('toMode').onclick;
 $('sClose').onclick = () => $('sDlg').close();
-$('sOff').onclick = () => { $('sDlg').close(); $('bOff').click(); };
+$('sOff').onclick = () => { $('sDlg').close(); goHome(); };
 
 /* ---------- Video ---------- */
 let recSince = 0, recOn = false;
@@ -1340,23 +1390,50 @@ const BATT = { 0: 'Akku schwach', 1: 'Akku 50 %', 2: 'Akku 100 %', 4: 'Akku 75 %
 function showState() {
   const on = !!cam?.recording;
   if (on !== recOn) { recOn = on; recSince = on ? Date.now() : 0; showTally(); }
-  $('shoot').classList.toggle('on', on && mode() === 'video');
+  for (const b of [$('shoot'), $('shoot2')]) b.classList.toggle('on', on && mode() === 'video' || counting);
   const t = Math.floor((Date.now() - recSince) / 1000), p = n => String(n).padStart(2, '0');
   $('rec').textContent = on ? `AUFNAHME ${t >= 3600 ? Math.floor(t / 3600) + ':' : ''}${p(Math.floor(t / 60) % 60)}:${p(t % 60)}` : 'Keine Aufnahme';
   $('batt').textContent = BATT[cam?.props.get(PROP.Battery)] ?? '';
 }
-setInterval(() => { if (running && mode() === 'video') showState(); }, 500);
+setInterval(() => { if (running && pro()) showState(); }, 500);
 async function toggleRec(b) {
   const on = !cam.recording; b.disabled = true; offAt = 0;
   try { await cam.record(on); hint(on ? '' : 'Video ist auf der Speicherkarte', 2500); }
   catch (e) { log('Aufnahme:', e.message); hint(e instanceof UserError ? e.message : 'Hat nicht geklappt: ' + e.message, 5000); }
   finally { b.disabled = false; showState(); }
 }
+/* ---------- Foto mit Selbstauslöser ---------- */
+let shotRun = 0, counting = false;
+function cancelCount() { shotRun++; const was = counting; counting = false; $('pCount').hidden = true; if (was) showState(); return was; }
+async function photo(b) {
+  if (cancelCount()) { hint('Abgebrochen', 1500); return; }
+  const run = shotRun;
+  if (prefs.timer) {
+    counting = true; $('tBox').hidden = true; $('bTimer').setAttribute('aria-pressed', false); hint(''); showState(); $('pCount').hidden = false;
+    for (let n = prefs.timer; n > 0; n--) { $('pCount').textContent = n; await sleep(1000); if (run !== shotRun) return; }
+    cancelCount();
+  }
+  if (cam) await action(b, 'Löse aus …', 'Foto ist auf der Speicherkarte', () => cam.shoot());
+}
+function setTimer(n) {
+  prefs.timer = Math.max(0, Math.min(30, Math.round(+n) || 0)); savePrefs();
+  $('tIn').value = prefs.timer; $('tInV').textContent = prefs.timer ? prefs.timer + ' s' : 'Aus'; $('tLab').textContent = prefs.timer ? 'Timer ' + prefs.timer + ' s' : 'Timer';
+  $('tLess').disabled = prefs.timer <= 0; $('tMore').disabled = prefs.timer >= 30;
+}
+$('tIn').oninput = e => setTimer(e.target.value);
+$('tLess').onclick = () => setTimer(prefs.timer - 1); $('tMore').onclick = () => setTimer(prefs.timer + 1);
+$('bTimer').onclick = () => {
+  const x = $('tBox'); x.hidden = !x.hidden; $('bTimer').setAttribute('aria-pressed', !x.hidden);
+  if (!x.hidden && !$('exp').hidden) $('bExp').click();
+};
+$('shoot2').onclick = () => $('shoot').click();
+setTimer(prefs.timer);
+
 /* Histogramm aus dem Live-Bild: Helligkeit weiß, dazu Rot, Grün, Blau; Balken am Rand = Tiefen oder Lichter laufen zu */
 const tiny = Object.assign(document.createElement('canvas'), { width: 192, height: 128 }), tctx = tiny.getContext('2d', { willReadFrequently: true });
 let histAt = 0;
 function histogram() {
-  if (mode() !== 'video' || !prefs.hist || performance.now() - histAt < 120) return; histAt = performance.now();
+  if (!pro() || !prefs.hist || performance.now() - histAt < 120) return; histAt = performance.now();
   tctx.drawImage(cv, 0, 0, 192, 128);
   const d = tctx.getImageData(0, 0, 192, 128).data, N = 128, bins = [0, 1, 2, 3].map(() => new Float32Array(N));
   let lo = 0, hi = 0; const total = d.length / 4;
@@ -1562,7 +1639,34 @@ $('gClose').onclick = () => $('gDlg').close(); $('gBack').onclick = () => big(nu
 $('gLoad').onclick = () => offer(shown.full ?? shown.view, shown.name);
 $('gShare').onclick = () => navigator.share({ files: [new File([shown.full ?? shown.view], shown.name, { type: 'image/jpeg' })] }).catch(() => {});
 
-booth.show('idle'); showMode(); showPeak();
+/* ---------- Aktualisieren durch Ziehen, nur auf der Startseite ----------
+   Holt die Dateien am Zwischenspeicher vorbei und lädt dann neu. Ohne Internet bleibt alles, wie es ist. */
+$('ver').textContent = 'Stand ' + new Date(document.lastModified).toLocaleString('de', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) + ' · zum Aktualisieren nach unten ziehen';
+let pullFrom = null, pullBy = 0, refreshing = false;
+function pullShow(px, text) { $('pull').style.transform = `translateY(${px - 64}px)`; if (text) $('pull').firstElementChild.textContent = text; $('pull').classList.toggle('ready', pullBy > 110); }
+async function refresh() {
+  refreshing = true; pullShow(76, 'Aktualisiere …');
+  try {
+    await Promise.all(['./', 'manifest.webmanifest', 'icon.png'].map(f => timeout(fetch(f, { cache: 'reload' }), 8000).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); })));
+    if (cam) await stop('');               // Kamera sauber abmelden, sonst hängt die nächste Verbindung
+    location.reload();
+  } catch (e) {
+    log('Aktualisieren:', e.message); pullShow(76, 'Kein Internet, Fassung bleibt gleich');
+    setTimeout(() => { refreshing = false; pullShow(0); }, 2200);
+  }
+}
+addEventListener('touchstart', e => { pullBy = 0; pullFrom = !refreshing && !$('start').hidden && scrollY <= 0 && e.touches.length === 1 && !document.querySelector('dialog[open]') ? e.touches[0].clientY : null; }, { passive: true });
+addEventListener('touchmove', e => {
+  if (pullFrom === null) return;
+  pullBy = e.touches[0].clientY - pullFrom;
+  if (pullBy > 12 && scrollY <= 0) pullShow(Math.min(76, pullBy * .6), pullBy > 110 ? 'Loslassen zum Aktualisieren' : 'Zum Aktualisieren ziehen'); else pullShow(0);
+}, { passive: true });
+for (const t of ['touchend', 'touchcancel']) addEventListener(t, () => {
+  if (pullFrom === null) return; const go = pullBy > 110 && scrollY <= 0 && t === 'touchend'; pullFrom = null; pullBy = 0;
+  go ? refresh() : pullShow(0);
+});
+
+booth.show('idle'); showMode(); showHome(); showPeak();
 
 if (!navigator.usb) {
   $('connect').disabled = true;
