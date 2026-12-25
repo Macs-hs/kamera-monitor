@@ -63,9 +63,19 @@ canvas{width:100%;height:100%;display:block}
 /* Zweiter Weg: die Tally-Seite selbst liegt hinter dem Bild, sichtbar bleibt nur ihr Rand */
 #tFrame{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none;background:#111}
 #mask{position:absolute;inset:14px;background:#000;pointer-events:none}
-#pick{position:absolute;z-index:6;top:0;left:0;right:0;height:60px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 12px 0 16px;background:var(--panel);font-size:15px;line-height:1.25}
-#pick button{min-height:46px;padding:0 20px;border-radius:12px;background:var(--red);font-weight:650;flex:none}
-#view.pick #tFrame{z-index:5;top:60px;height:calc(100% - 60px);pointer-events:auto}
+/* Mit fester Kameranummer legt die Tally-Seite einen dunklen Schleier (55 %) über ihre Farbe, bis man sie antippt.
+   Die Aufhellung rechnet ihn genau zurück, damit niemand tippen muss. */
+#tFrame.fix{filter:brightness(2.222)}
+#pick{position:absolute;z-index:6;top:0;left:0;right:0;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:8px 12px;background:var(--panel);font-size:15px;line-height:1.25}
+#pick>span{flex:1 1 180px}#pickOk{min-height:44px;padding:0 14px;border-radius:10px;background:var(--line);font-weight:600}
+.nums{display:grid;grid-template-columns:repeat(8,minmax(36px,44px));gap:4px}.nums button{height:44px;border-radius:10px;background:var(--line);font-weight:700;font-size:17px}
+.nums button[aria-pressed=true]{background:#fff;color:#111}
+#tList .nums{grid-template-columns:repeat(4,1fr);gap:8px}#tList .nums button{min-height:52px;text-align:center;font-size:20px}
+#view.pick #tFrame{z-index:5;top:var(--ph,64px);height:calc(100% - var(--ph,64px));filter:none}
+#view.lost::after{content:"";position:absolute;inset:0;z-index:1;border:14px solid;border-image:repeating-linear-gradient(45deg,#ffd54f 0 12px,#222 12px 24px) 14;pointer-events:none}
+#qBox{position:relative;aspect-ratio:1;max-height:56dvh;margin:0 auto 12px;border-radius:14px;overflow:hidden;background:#000}
+#qBox video{width:100%;height:100%;object-fit:cover;display:block}
+#qBox::after{content:"";position:absolute;inset:16%;border:3px solid #fff;border-radius:18px;box-shadow:0 0 0 999px #0006}
 #view.pick :is(#full,#menu,#zero,#exp,#hint,#tPick){visibility:hidden}
 #tPick{position:absolute;z-index:3;left:20px;top:20px;min-height:44px;padding:0 14px;border-radius:12px;background:#0b0c0de0;border:1.5px solid #fff6;font-size:14px}
 #live.clean #tPick{display:none}
@@ -272,7 +282,7 @@ body[data-pro] #bar{grid-template-columns:repeat(5,1fr)}
     <div id="stage"><canvas id="cv"></canvas><canvas id="lut" hidden></canvas><canvas id="peak" hidden></canvas><div id="grid" hidden></div>
       <div id="af"></div>
       <div id="level" hidden><i id="fixL"></i><i id="line"></i><i id="fixR"></i><span id="deg"></span></div><div id="pCount" hidden></div></div>
-    <div id="pick" hidden><span>Tippe deine Kamera an. Wird die Fläche farbig oder grau, tippe auf Fertig.</span><button id="pickOk">Fertig</button></div>
+    <div id="pick" hidden><span id="pickT"></span><div class="nums" id="pickN" role="group" aria-label="Kameranummer am ATEM"></div><button id="pickOk">Adresse ändern</button></div>
     <button id="tPick" hidden>Tally wählen</button>
     <button id="full"><svg viewBox="0 0 24 24"><path d="M9 4H4v5M15 4h5v5M20 15v5h-5M4 15v5h5"/></svg>Vollbild</button>
     <button id="menu">Menü</button>
@@ -312,16 +322,23 @@ body[data-pro] #bar{grid-template-columns:repeat(5,1fr)}
 
 <dialog id="tDlg" aria-labelledby="tH">
   <h2 id="tH">Tally-Licht</h2>
+  <button type="button" class="primary" id="tScan">QR-Code scannen</button>
+  <p></p>
   <form id="tForm">
-    <label for="tAddr">Adresse aus der Liedertafel</label>
+    <label for="tAddr">Oder Adresse eintippen</label>
     <input id="tAddr" placeholder="192.168.1.50:8090" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false">
     <p id="tInfo" role="status"></p>
     <div id="tList"></div>
-    <button type="button" class="second" id="tDirect" hidden>Tally-Seite direkt einblenden<small>Geht auch ohne neue Version der Liedertafel</small></button>
-    <p></p>
-    <button class="primary" id="tGo">Suchen</button>
+    <button class="second" id="tGo" style="text-align:center;font-weight:650">Verbinden</button>
   </form>
   <div class="row"><button class="link" id="tOff">Tally ausschalten</button><button class="link" id="tClose">Fertig</button></div>
+</dialog>
+
+<dialog id="qDlg" aria-labelledby="qH">
+  <h2 id="qH">QR-Code der Liedertafel scannen</h2>
+  <div id="qBox"><video id="qVid" muted playsinline></video></div>
+  <p id="qInfo" role="status"></p>
+  <div class="row"><span></span><button class="link" id="qClose">Abbrechen</button></div>
 </dialog>
 
 <dialog id="sDlg" aria-labelledby="sH">
@@ -836,6 +853,12 @@ const tally = {
     if (!/\/\/(localhost|127\.)/.test(this.base)) o.targetAddressSpace = 'local';   // erlaubt http im WLAN nach Rückfrage
     return fetch(this.base + path, o).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r; });
   },
+  /* Antwortet dort überhaupt etwas? Der Inhalt bleibt dabei verborgen, dafür braucht es keine Freigabe. */
+  probe(base, ms) {
+    const o = { mode: 'no-cors', cache: 'no-store', credentials: 'omit', signal: AbortSignal.timeout(ms) };
+    if (!/\/\/(localhost|127\.)/.test(base)) o.targetAddressSpace = 'local';
+    return fetch(base + '/state.json', o).then(() => true, () => false);
+  },
   take(snap, fresh) {
     if (!snap || !Array.isArray(snap.inputs) || !snap.atem) return;
     if (!fresh && this.snap && snap.updatedAt < this.snap.updatedAt) return;
@@ -1116,7 +1139,7 @@ function enter(c) {
   $('name').textContent = c.info.model; $('fps').textContent = '';
   $('start').hidden = true; $('live').hidden = false; $('live').classList.remove('clean');
   fpsTimer = setInterval(() => { $('fps').textContent = frames + ' Bilder/s'; frames = 0; if (c instanceof DemoCam) showTally(); }, 1000);
-  if (tally.frame && mode() === 'stream') frameOn();
+  if (tally.frame && mode() === 'stream') frameOn(true);
   c.onstate = showState; modeStart(c); showState(); showTally(); showExposure(); layout(); keepAwake(); if (prefs.level && mode() !== 'booth') levelOn();
   loop(c);
 }
@@ -1451,47 +1474,78 @@ $('diag').onclick = async e => {
 
 /* Tally-Anzeige und Einrichtung */
 const save = () => { try { localStorage.setItem('tally', JSON.stringify({ base: tally.base, input: tally.input, frame: tally.frame })); } catch {} };
-let hadTally = false, picking = false;
-/* Die Seite lässt sich nicht auslesen, nur anzeigen. Ein Tipp auf den Eingang ist jedes Mal nötig,
-   weil die Tally-Seite sonst ihren abgedunkelten Startbildschirm zeigt. */
-function frameOn() {
+let hadTally = false, picking = false, reached = null;      // reached: true/false = zuletzt erreichbar oder nicht, null = nicht prüfbar
+/* Rahmen aus der Tally-Seite selbst: Auslesen verbietet der Browser, Anzeigen nicht */
+function frameUrl() { return tally.base + '/' + (tally.input ? '#/eingang/' + tally.input : ''); }
+function frameOn(fresh = false) {
   let f = $('tFrame');
-  if (f && f.dataset.base !== tally.base) { f.remove(); f = null; }
+  if (f && (fresh || f.dataset.url !== frameUrl())) { f.remove(); f = null; }
   if (!f) {
-    f = document.createElement('iframe'); f.id = 'tFrame'; f.title = 'Tally-Seite'; f.dataset.base = tally.base;
-    f.allow = 'local-network-access; local-network'; f.src = tally.base + '/'; $('view').prepend(f);
-    pick(true);
+    f = document.createElement('iframe'); f.id = 'tFrame'; f.title = 'Tally-Seite'; f.dataset.url = frameUrl(); f.classList.toggle('fix', !!tally.input);
+    f.allow = 'local-network-access; local-network'; f.src = frameUrl(); $('view').prepend(f);
   }
-  $('mask').hidden = $('tPick').hidden = false; layout();
+  $('mask').hidden = $('tPick').hidden = false; $('tPick').textContent = tally.input ? 'Tally: Kamera ' + tally.input : 'Tally wählen';
+  pick(!tally.input); layout();
 }
-function frameOff() { $('tFrame')?.remove(); $('mask').hidden = $('tPick').hidden = true; pick(false); layout(); }
-function pick(on) { picking = on; $('pick').hidden = !on; $('view').classList.toggle('pick', on); }
-$('pickOk').onclick = () => pick(false);
-$('tPick').onclick = () => pick(true);
-$('tDirect').onclick = () => {
-  tally.stop(); tally.frame = true; tally.input = null; save(); showTally(); $('tDlg').close();
-  if (running) frameOn(); else showMsg('Tally ist vorbereitet. Verbinde jetzt die Kamera und tippe dann auf ihren Eingang.');
-};
+function frameOff() { $('tFrame')?.remove(); $('mask').hidden = $('tPick').hidden = true; $('view').classList.remove('lost'); pick(false); layout(); }
+function nums(box) {
+  box.replaceChildren(...[1, 2, 3, 4, 5, 6, 7, 8].map(n => {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = n; b.setAttribute('aria-label', 'Kamera ' + n); b.setAttribute('aria-pressed', tally.input === n);
+    b.onclick = () => { tally.input = n; save(); if (running && mode() === 'stream') { frameOn(); if (!home) hint(`Tally zeigt jetzt Kamera ${n}`, 2000); } showTally(); }; return b;
+  }));
+}
+function pick(on) {
+  picking = on; $('pick').hidden = !on; $('view').classList.toggle('pick', on); if (!on) return;
+  $('pickT').textContent = reached === false ? 'Siehst du unten keine Eingänge, stimmt das WLAN oder die Adresse nicht. Sonst: Welche Nummer hat deine Kamera?' : 'Tippe hier auf die Nummer deiner Kamera am ATEM.';
+  nums($('pickN')); $('view').style.setProperty('--ph', $('pick').offsetHeight + 'px');
+}
+$('pickOk').onclick = () => { pick(false); openTally(); };
+/* Zum Wechseln zeigt die Tally-Seite wieder die Übersicht mit allen Namen */
+$('tPick').onclick = () => { const n = tally.input; tally.input = null; frameOn(); tally.input = n; nums($('pickN')); };
+/* Wächter: meldet einen Abriss und lädt die Seite neu, sobald der Computer wieder antwortet */
+let misses = 0;
+setInterval(async () => {
+  if (!tally.frame || !running || home || mode() !== 'stream' || document.hidden) return;
+  const base = tally.base, ok = await tally.probe(base, 3000); if (base !== tally.base || !tally.frame) return;
+  if (ok) { const back = misses >= 2 || reached === false; misses = 0; reached = true; $('view').classList.remove('lost'); if (back && !picking) frameOn(true); }
+  else if (reached && ++misses === 2) { log('Tally-Seite antwortet nicht'); $('view').classList.add('lost'); hint('Tally getrennt. Verbindet sich von selbst neu.', 4000); }
+}, 3000);
+addEventListener('online', () => { if (tally.frame && $('tFrame') && !picking) frameOn(true); });
+
+/* Ein Weg für Eintippen, QR-Code und Link: erst die Daten lesen, sonst die Seite einblenden */
+let finding = 0;
+async function findTally(a) {
+  const id = ++finding; frameOff(); tally.stop();
+  if (a.base !== tally.base) tally.input = null; if (a.input) tally.input = a.input;
+  tally.base = a.base; tally.frame = false; searching = true; reached = null; misses = 0; save(); showTally();
+  let open = false;
+  try { const o = await (await tally.fetch('/state.json', AbortSignal.timeout(15000))).json(); open = Array.isArray(o.inputs); } catch (e) { log('Tally lesen:', e.message); }
+  if (id !== finding) return;
+  if (open) tally.start(a.base);
+  else { reached = await tally.probe(a.base, 6000); if (id !== finding) return; log('Tally-Seite erreichbar:', reached); tally.frame = true; }
+  searching = false; save();
+  if (tally.frame && running && !home && mode() === 'stream') { if ($('tDlg').open && !tally.input) $('tDlg').close(); frameOn(); }
+  showTally();
+}
 function showTally() {
   const st = tally.state(), sv = mode() === 'stream' ? st : null, v = $('view');
   v.className = (sv ? 't ' + sv.cls : '') + (picking && mode() === 'stream' ? ' pick' : '') + (mode() === 'video' && cam?.recording ? ' rec' : '');
   $('tally').hidden = !sv; if (st) $('tally').textContent = st.text;
   if (!!sv !== hadTally) { hadTally = !!sv; layout(); }
   const own = tally.snap?.inputs.find(i => i.id === tally.input);
-  $('tSum').textContent = !tally.base ? 'Nicht eingerichtet' : tally.frame ? 'Direkt eingeblendet, Kamera nach dem Verbinden wählen' : tally.input === null ? 'Kamera noch nicht gewählt'
+  $('tSum').textContent = !tally.base ? 'Nicht eingerichtet' : searching ? 'Suche …' : tally.frame ? (tally.input ? 'Kamera ' + tally.input : 'Kameranummer fehlt noch') + (reached === false ? ' · gerade nicht erreichbar' : '') : tally.input === null ? 'Kamera noch nicht gewählt'
     : (own ? own.longName : 'Eingang ' + tally.input) + ' · ' + st.text;
   if ($('tDlg').open) showInputs();
 }
 tally.onchange = showTally;
 function showInputs() {
   const s = tally.snap;
-  $('tDirect').hidden = !tally.base || tally.online || searching || tally.frame;
-  if (tally.frame) $('tInfo').textContent = 'Die Tally-Seite wird direkt eingeblendet. „Suchen“ prüft, ob die Verbindung inzwischen auch ohne Einblenden geht.';
-  else if (tally.base) $('tInfo').textContent = tally.online
-    ? (s.inputs.length ? 'Welcher Eingang ist deine Kamera?' : 'Verbunden, aber der ATEM meldet noch keine Eingänge.')
+  $('tInfo').textContent = !tally.base ? 'QR-Code und Adresse findest du in der Liedertafel unter Einstellungen, wenn die Tally-Website eingeschaltet ist.'
     : searching ? 'Suche … Fragt Chrome nach Geräten im lokalen Netzwerk: zulassen.'
-    : 'Kein Zugriff auf die Tally-Daten. Nimm den Knopf unten. Erscheint die Seite dann nicht, prüfe:\n1. Ist das Handy im selben WLAN wie der Computer?\n2. Ist die Tally-Website in der Liedertafel eingeschaltet?\n3. Darf Chrome auf Geräte im lokalen Netzwerk zugreifen?';
-  else $('tInfo').textContent = 'Steht in der Liedertafel unter Einstellungen, wenn die Tally-Website eingeschaltet ist.';
+    : tally.frame ? (reached === false ? 'Keine Antwort von dieser Adresse. Prüfe:\n1. Ist das Handy im selben WLAN wie der Computer?\n2. Ist die Tally-Website in der Liedertafel eingeschaltet?\n3. Hat sich die Adresse geändert? Dann scanne den QR-Code neu.\nDie Nummer kannst du trotzdem schon wählen.' : 'Verbunden. Welche Nummer hat deine Kamera am ATEM?')
+    : tally.online ? (s.inputs.length ? 'Verbunden. Welcher Eingang ist deine Kamera?' : 'Verbunden, aber der ATEM meldet noch keine Eingänge.')
+    : 'Verbindung unterbrochen. Sie wird von selbst neu aufgebaut.';
+  if (tally.frame && !searching) { const d = document.createElement('div'); d.className = 'nums'; nums(d); $('tList').replaceChildren(d); return; }
   $('tList').replaceChildren(...(tally.online ? s.inputs : []).map(i => {
     const b = document.createElement('button'); b.type = 'button';
     b.textContent = i.shortName === i.longName ? i.longName : i.shortName + ' · ' + i.longName;
@@ -1500,23 +1554,64 @@ function showInputs() {
     return b;
   }));
 }
-let searching = false, searchTimer = 0;
+let searching = false;
 function openTally() { $('tAddr').value = tally.base.replace(/^http:\/\//, ''); showInputs(); $('tDlg').showModal(); }
 $('tOpen').onclick = $('tally').onclick = openTally;
 $('tClose').onclick = () => $('tDlg').close();
-$('tOff').onclick = () => { tally.stop(); tally.base = ''; tally.input = null; tally.frame = false; frameOff(); save(); showTally(); $('tDlg').close(); };
+$('tDlg').addEventListener('close', () => { if (tally.frame && !searching && running && !home && mode() === 'stream') frameOn(); });
+$('tOff').onclick = () => { finding++; searching = false; tally.stop(); tally.base = ''; tally.input = null; tally.frame = false; frameOff(); save(); showTally(); $('tDlg').close(); };
 $('tForm').onsubmit = e => {
   e.preventDefault(); $('tAddr').blur();
   const a = tally.parse($('tAddr').value);
   if (!a) { $('tInfo').textContent = 'Das ist keine gültige Adresse. Beispiel: 192.168.1.50:8090'; return; }
-  if (tally.frame) { tally.frame = false; frameOff(); }
-  if (a.base !== tally.base) tally.input = null;
-  if (a.input !== null) tally.input = a.input;
-  searching = true; clearTimeout(searchTimer); searchTimer = setTimeout(() => { searching = false; showTally(); }, 8000);
-  tally.start(a.base); save(); showTally();
+  findTally(a);
 };
+/* QR-Code: der eingebaute Leser von Chrome, sonst eine mitgelieferte Bibliothek */
+let scan = null;
+function stopScan() { scan?.stream?.getTracks().forEach(t => t.stop()); scan = null; $('qVid').srcObject = null; if ($('qDlg').open) $('qDlg').close(); }
+async function qrReader() {
+  try { if ('BarcodeDetector' in window && (await BarcodeDetector.getSupportedFormats()).includes('qr_code')) { const d = new BarcodeDetector({ formats: ['qr_code'] }); return async v => (await d.detect(v))[0]?.rawValue; } } catch {}
+  if (!window.jsQR) await new Promise((ok, no) => { const x = document.createElement('script'); x.src = 'jsqr.js'; x.onload = ok; x.onerror = () => no(new Error('jsqr.js fehlt')); document.head.append(x); });
+  const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true });
+  return async v => { const f = Math.min(1, 720 / Math.max(v.videoWidth, v.videoHeight)); c.width = v.videoWidth * f; c.height = v.videoHeight * f; g.drawImage(v, 0, 0, c.width, c.height); return jsQR(g.getImageData(0, 0, c.width, c.height).data, c.width, c.height)?.data; };
+}
+$('tScan').onclick = async () => {
+  const me = scan = {}; $('qInfo').textContent = 'Kamera startet … Fragt Chrome nach der Kamera: zulassen.'; $('qDlg').showModal();
+  try {
+    me.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 } } });
+    if (scan !== me) { me.stream.getTracks().forEach(t => t.stop()); return; }
+    const v = $('qVid'); v.srcObject = me.stream; await v.play(); const read = await qrReader();
+    $('qInfo').textContent = 'Halte das Handy auf den QR-Code in der Liedertafel.';
+    while (scan === me) {
+      let t; try { t = v.videoWidth ? await read(v) : null; } catch (e) { log('QR lesen:', e.message); }
+      if (scan !== me) return;
+      if (t) {
+        const a = fromLink(t) || (/^https?:\/\//i.test(t) ? tally.parse(t) : null);
+        if (a && local(a.base)) { log('QR-Code:', a.base); stopScan(); $('tAddr').value = a.base.replace(/^http:\/\//, ''); findTally(a); return; }
+        $('qInfo').textContent = 'Das ist nicht der Tally-Code. Nimm den QR-Code aus der Liedertafel.';
+      }
+      await sleep(180);
+    }
+  } catch (e) {
+    log('QR-Kamera:', e.name, e.message); if (scan !== me) return; me.stream?.getTracks().forEach(t => t.stop());
+    $('qInfo').textContent = e.name === 'NotAllowedError' ? 'Chrome darf die Kamera nicht benutzen. Tippe links neben der Adresse auf das Symbol und erlaube die Kamera, oder tippe die Adresse ein.' : 'Die Handykamera ließ sich nicht starten. Tippe die Adresse ein.';
+  }
+};
+$('qClose').onclick = stopScan; $('qDlg').addEventListener('close', () => { if (scan) stopScan(); });
+/* Nur Adressen im eigenen Netz, damit kein fremder Code eine Seite aus dem Internet einblendet */
+function local(base) { const h = new URL(base).hostname; return /^(10\.|127\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|localhost$)/.test(h) || /\.local$/.test(h) || !h.includes('.'); }
+/* Link der Form …/#tally=172.16.9.27:8090&kamera=2 richtet das Tally beim Öffnen ein */
+function fromLink(t) {
+  const m = /#(tally=.+)$/.exec(t); if (!m) return null; const q = new URLSearchParams(m[1]), a = tally.parse(q.get('tally') || ''), n = +q.get('kamera');
+  return a && local(a.base) ? { base: a.base, input: n >= 1 && n <= 20 ? n : a.input } : null;
+}
+function openLink() {
+  const a = fromLink(location.hash); if (!a) return; history.replaceState(null, '', location.pathname + location.search);
+  if (mode() !== 'stream') setMode('stream'); findTally(a); if (!$('tDlg').open) openTally();
+}
+addEventListener('hashchange', openLink);
 window.addEventListener('offline', () => tally.base && tally.down('WLAN aus'));
-try { const t = JSON.parse(localStorage.getItem('tally')); if (t?.base) { tally.input = t.input; if (t.frame) { tally.frame = true; tally.base = t.base; } else tally.start(t.base); } } catch {}
+try { const t = JSON.parse(localStorage.getItem('tally')); if (t?.base) { tally.input = t.input; if (t.frame) { tally.frame = true; tally.base = t.base; tally.probe(t.base, 6000).then(ok => { if (tally.frame && tally.base === t.base) { reached = ok; showTally(); } }); } else tally.start(t.base); } } catch {}
 showTally();
 
 /* ---------- Modi ---------- */
@@ -1843,7 +1938,7 @@ function pullShow(px, text) { $('pull').style.transform = `translateY(${px - 64}
 async function refresh() {
   refreshing = true; pullShow(76, 'Aktualisiere …');
   try {
-    await Promise.all(['./', 'manifest.webmanifest', 'icon.png'].map(f => timeout(fetch(f, { cache: 'reload' }), 8000).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); })));
+    await Promise.all(['./', 'manifest.webmanifest', 'icon.png', 'jsqr.js'].map(f => timeout(fetch(f, { cache: 'reload' }), 8000).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); })));
     if (cam) await stop('');               // Kamera sauber abmelden, sonst hängt die nächste Verbindung
     location.reload();
   } catch (e) {
@@ -1864,6 +1959,7 @@ for (const t of ['touchend', 'touchcancel']) addEventListener(t, () => {
 
 booth.show('idle'); showMode(); showHome(); showPeak();
 if (prefs.lut !== 2) showLut();
+openLink();
 store.run('meta', 'readonly', s => s.get('lut')).then(l => { if (l) lutView.own = l; showLut(); }).catch(() => showLut());
 
 if (!navigator.usb) {

@@ -1,7 +1,7 @@
 // Macht die App offline nutzbar: zuerst Netz (für Updates), sonst gespeicherte Fassung.
 const CACHE = 'kamera-monitor';
 const WAIT = 2500;   // WLAN ohne Internet: nicht ewig auf das Netz warten
-const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon.png'];
+const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon.png', 'jsqr.js'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', e => {
