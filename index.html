@@ -127,16 +127,16 @@ body:not([data-mode=photo]) :is(#bTimer,#tBox,#pCount){display:none!important}
 body:not([data-mode=booth]) :is(#sBooth,#booth){display:none!important}
 #toMode{color:var(--text);text-decoration:underline;text-underline-offset:3px;min-height:32px;margin:-6px 0;padding:0 6px}
 /* Video: Balken oben und roter Rahmen zeigen die Aufnahme */
-#rec{position:absolute;z-index:3;top:0;left:50%;transform:translateX(-50%);padding:6px 18px 8px;border-radius:0 0 14px 14px;background:#3a3f43;font-weight:700;font-size:17px;white-space:nowrap;font-variant-numeric:tabular-nums}
-#view.rec::after{content:"";position:absolute;inset:0;border:12px solid #e01b1b;pointer-events:none}
-#view.rec #rec{background:#e01b1b}
+#rec{display:none;position:absolute;z-index:3;top:8px;left:50%;transform:translateX(-50%);padding:5px 14px;border-radius:999px;font-weight:700;font-size:17px;white-space:nowrap;font-variant-numeric:tabular-nums}
+#view.rec::after{content:"";position:absolute;inset:0;z-index:2;border:5px solid #e01b1b;pointer-events:none}
+#view.rec #rec{display:block;background:#e01b1b}
 #view.rec #rec::before{content:"";display:inline-block;width:12px;height:12px;border-radius:50%;background:#fff;margin-right:8px;animation:blink 1s steps(2,jump-none) infinite}
 @keyframes blink{from{opacity:1}to{opacity:.15}}
 /* Histogramm, native ISO und Werte liegen neben dem Bild; layout() hält den Platz dafür frei */
 #hist{position:absolute;z-index:2;left:18px;bottom:18px;width:180px;height:76px;background:#15181a;border-radius:8px;pointer-events:none}
 #iso2{position:absolute;z-index:2;right:18px;bottom:18px;display:grid;grid-template-columns:64px 64px;gap:6px}
-#iso2::before{content:"ISO nativ";grid-column:1/-1;font-size:13px;color:var(--mute);line-height:1.2}
-#iso2 button{height:48px;border-radius:10px;background:var(--line);font-weight:650}
+#iso2 button{height:48px;padding:0;border-radius:10px;background:var(--line);font-weight:650}
+#iso2.one{grid-template-columns:134px}#iso2:empty{display:none}
 #iso2 button[aria-pressed=true]{background:#fff;color:#111}
 #live.withexp:not(.clean) #hist{bottom:auto;top:56px}#live.withexp:not(.clean) #iso2{bottom:auto;top:108px}
 #live.tight :is(#hist,#iso2){display:none}
@@ -181,6 +181,7 @@ body[data-pro] #bar{grid-template-columns:repeat(5,1fr)}
 #tBox .timer{border:0;padding:0}
 .timer input{width:100%;min-height:48px;padding:0;border:0;background:none;accent-color:var(--red)}
 #bStop{align-self:end;margin-bottom:7vh;padding:10px 24px;border-radius:999px;background:#000b;font-size:clamp(17px,3.4vmin,30px)}
+.opt label{margin:0;font-weight:400}.opt select{min-height:48px;min-width:130px;padding:0 12px;font:inherit;font-weight:650;color:inherit;background:var(--panel);border:1.5px solid var(--line);border-radius:10px}
 #sDlg h3{font-size:17px;margin:18px 0 8px}
 #gDlg{width:calc(100vw - 24px);max-width:1100px}
 #gGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin:12px 0}
@@ -199,19 +200,27 @@ body[data-pro] #bar{grid-template-columns:repeat(5,1fr)}
   [data-pro] #bar{grid-template-columns:58px 58px}
   [data-pro] #shoot{order:0}
   body[data-pro] #bar{grid-template-columns:58px 58px}
-  #shoot2{left:42px;bottom:auto;top:122px;width:56px;height:56px}
   [data-pro] .tool{min-height:46px}
-  #hist{width:104px;height:64px}
-  #iso2{right:auto;left:18px;bottom:92px;grid-template-columns:50px 50px;gap:4px}#iso2 button{height:44px;font-size:14px}
-  #live.withexp:not(.clean) #hist{top:40px}#live.withexp:not(.clean) #iso2{top:112px}
-  #live.clean #hist{bottom:18px}#live.clean #iso2{bottom:92px}
-  #side{left:auto;top:14px;bottom:14px;width:104px;grid-template-columns:1fr;gap:2px;align-content:space-between}
-  #side .ctl{grid-template-columns:1fr 1fr!important;gap:3px}
-  #side .ctl span{grid-column:1/-1}#side select{height:34px}#side button{height:40px}
-  #rec{left:18px;top:44px;transform:none;width:104px;padding:5px 4px 6px;border-radius:10px;font-size:13px;line-height:1.25;white-space:normal;text-align:center}
-  #view.rec #rec::before{width:9px;height:9px;margin-right:5px}
-  #live.clean #rec{top:70px}#live.withexp:not(.clean) #rec{top:184px}
-  [data-pro] #live.clean #menu{right:auto;left:18px;top:18px}
+  /* Das Bild füllt die ganze Höhe. Links und rechts bleiben Spalten, deren Lage und Breite layout() setzt.
+     Die Mitte links bleibt leer, dort sitzt bei vielen Handys die Frontkamera. */
+  [data-pro] #info{width:calc(var(--lx,8px) * 2 + var(--cw,104px));max-width:none;padding:8px 0 0;flex-direction:column;align-items:center;gap:4px;text-align:center;font-size:13px}
+  [data-pro] #info #name{display:none}[data-pro] #toMode{margin:0}
+  :is(#hist,#iso2,#rec){left:var(--lx);width:var(--cw)}
+  #hist{height:64px;bottom:60px}
+  #iso2,#iso2.one{right:auto;bottom:10px;grid-template-columns:1fr 1fr;gap:4px}#iso2.one{grid-template-columns:1fr}
+  #iso2 button{height:44px;font-size:clamp(11px,calc(var(--cw) * .135),15px)}
+  #rec{top:auto;bottom:132px;transform:none;padding:3px 0;font-size:14px;text-align:center}
+  #view.rec #rec::before{width:9px;height:9px;margin-right:6px}
+  #live.withexp:not(.clean) #hist{top:72px;bottom:auto}#live.withexp:not(.clean) #rec{top:140px;bottom:auto}#live.withexp:not(.clean) #iso2{top:170px;bottom:auto}
+  [data-pro] #live.clean #menu{right:auto;left:var(--lx);width:var(--cw);padding:0;top:8px}
+  #live.clean #hist{top:58px;bottom:auto}#live.clean #iso2{bottom:10px}
+  #live.clean #side{position:absolute;inset:0;display:block;pointer-events:none}
+  #side .ctl{position:absolute;pointer-events:auto;right:var(--rx);width:var(--cw);grid-template-columns:1fr 1fr!important;gap:3px}
+  #side .ctl:nth-child(1){top:8px}#side .ctl:nth-child(2){bottom:10px}
+  #side .ctl:nth-child(3){right:auto;left:var(--lx);bottom:10px}[data-mode=video] #side.quick .ctl:nth-child(3){bottom:58px}
+  #side .ctl span{grid-column:1/-1;text-align:center}#side select{height:34px;padding:0}#side button{height:40px}
+  #shoot2{left:auto;right:calc(var(--rx) + var(--cw) / 2 - 32px);bottom:auto;top:calc(50% - 32px);width:64px;height:64px}
+  #live.clean #rec{left:auto;right:var(--rx);top:calc(50% + 36px);bottom:auto;background:none}
   #exp{grid-template-columns:repeat(3,1fr);gap:4px 14px}
   .ctl{grid-template-columns:44px 1fr 44px}.ctl span{grid-column:1/-1;line-height:1}
   .ctl.iso{grid-template-columns:44px 1fr 44px 56px}#exp{grid-template-columns:1fr 1fr 1.35fr!important}
@@ -268,9 +277,9 @@ body[data-pro] #bar{grid-template-columns:repeat(5,1fr)}
     <button id="zero" hidden>Waage nullen</button>
     <div id="exp" hidden></div>
     <button id="tally" hidden></button>
-    <div id="rec" role="status">Keine Aufnahme</div>
+    <div id="rec" role="timer" aria-label="Aufnahme läuft"></div>
     <canvas id="hist" width="400" height="168" hidden></canvas>
-    <div id="iso2" role="group" aria-label="Native ISO"><button data-iso="96">800</button><button data-iso="120">6400</button></div>
+    <div id="iso2" role="group" aria-label="ISO-Schnellwahl"></div>
     <div id="side"></div>
     <button id="shoot2" aria-label="Auslösen"></button>
     <div id="tBox" hidden><div class="opt timer"><label for="tIn">Selbstauslöser</label><output id="tInV" for="tIn"></output>
@@ -317,6 +326,9 @@ body[data-pro] #bar{grid-template-columns:repeat(5,1fr)}
   <h2 id="sH">Modus und Einstellungen</h2>
   <div id="modes2" style="display:grid;gap:8px"></div>
   <section id="sVid">
+    <h3>ISO-Schnellwahl</h3>
+    <div class="opt"><label for="q0">Linker Knopf</label><select id="q0"></select></div>
+    <div class="opt"><label for="q1">Rechter Knopf</label><select id="q1"></select></div>
     <h3>LUT für die Vorschau</h3>
     <p id="lInfo" role="status"></p>
     <div class="acts"><button id="lLoad">.cube-Datei laden</button><button id="lDrop" hidden>Eigene LUT entfernen</button></div>
@@ -877,7 +889,7 @@ const tally = {
 };
 
 /* Einstellungen der Anzeige merken */
-const prefs = { grid: false, level: false, zero: 0, peak: 0, mode: 'stream', hist: true, zebra: false, falsec: 0, lut: 0, count: 3, timer: 0, show: 8, mirror: true, save: 'download' };
+const prefs = { grid: false, level: false, zero: 0, peak: 0, mode: 'stream', hist: true, zebra: false, falsec: 0, lut: 0, quick: [0x60, 0x78], count: 3, timer: 0, show: 8, mirror: true, save: 'download' };
 try { Object.assign(prefs, JSON.parse(localStorage.getItem('anzeige'))); } catch {}
 const savePrefs = () => { try { localStorage.setItem('anzeige', JSON.stringify(prefs)); } catch {} };
 const mode = () => prefs.mode, pro = () => mode() === 'video' || mode() === 'photo';   // pro = Bild mit Histogramm und Werten am Rand
@@ -902,16 +914,21 @@ function layout() {
   }
   /* Video: Ränder für Histogramm, ISO und Werte freihalten. Reicht der schwarze Rand schon, bleibt das Bild mittig. */
   const clean = $('live').classList.contains('clean'), open = !clean && !$('exp').hidden;
-  let l = 12, rt = 12, t = 12, b = 12;
-  if (W > H) { $('live').classList.remove('tight'); l = 128; if (clean) rt = 128; }
-  else {
-    if (open) { t = 186; b = $('exp').offsetHeight + 20; } else { t = 44; b = clean ? 312 : 106; }
+  let w, h, x, y;
+  if (W > H) {
+    /* So hoch wie der Bildschirm; nur wenn für die Spalten weniger als 84 Pixel blieben, etwas kleiner */
+    const MIN = 84, sides = clean ? 2 : 1;
+    w = Math.min(W - MIN * sides, H * a); h = w / a; y = (H - h) / 2;
+    x = clean || (W - w) / 2 >= 116 ? (W - w) / 2 : W - w;
+    const cw = Math.min(124, x - 8), V = $('live').style;
+    V.setProperty('--cw', cw + 'px'); V.setProperty('--lx', (x - cw) / 2 + 'px'); V.setProperty('--rx', Math.max(4, (W - x - w - cw) / 2) + 'px');
+    $('live').classList.remove('tight');
+  } else {
+    let t = 44, b = clean ? 312 : 106;
+    if (open) { t = 186; b = $('exp').offsetHeight + 20; }
     const tight = H - t - b < 140; $('live').classList.toggle('tight', tight); if (tight) { t = 44; b = open ? b : 12; if (H - t - b < 140) b = 12; }
-  }
-  let w = Math.min(W - 24, (H - 24) * a), h = w / a, x = (W - w) / 2, y = (H - h) / 2;
-  if (x < l || W - x - w < rt || y < t || H - y - h < b) {
-    w = Math.min(W - l - rt, (H - t - b) * a); h = w / a;
-    x = l + (W - l - rt - w) / 2; y = t + (H - t - b - h) / 2;
+    w = Math.min(W, H * a); h = w / a; x = (W - w) / 2; y = (H - h) / 2;
+    if (y < t || H - y - h < b) { h = Math.min(H - t - b, W / a); w = h * a; x = (W - w) / 2; y = t + (H - t - b - h) / 2; }
   }
   st.width = w + 'px'; st.height = h + 'px'; st.left = x + 'px'; st.top = y + 'px';
 }
@@ -1267,6 +1284,18 @@ const makeRows = (box, auto) => [[PROP.Shutter, 'Zeit'], [PROP.Aperture, 'Blende
   return { prop, minus, plus, sel, key: '' };
 });
 const rows = makeRows('exp', true), sideRows = makeRows('side', false);
+/* Schnellwahl: zwei frei belegbare ISO-Knöpfe, -1 = kein Knopf */
+const ISO_LIST = Object.entries(NAMES[PROP.Iso]).map(([v, t]) => [+v, t]).filter(([v, t], i, all) => (v === 0 || /^\d+$/.test(t)) && all.findIndex(x => x[1] === t) === i).sort((a, b) => a[0] - b[0]);
+function showQuick() {
+  const on = [...new Set(prefs.quick.filter(v => v >= 0))];
+  $('iso2').replaceChildren(...on.map(v => { const b = document.createElement('button'); b.dataset.iso = v; b.textContent = label(PROP.Iso, v); return b; }));
+  $('iso2').classList.toggle('one', on.length === 1); $('side').classList.toggle('quick', on.length > 0);
+}
+[0, 1].forEach(i => {
+  const s = $('q' + i); s.append(...ISO_LIST.map(([v, t]) => new Option(t, v)), new Option('Kein Knopf', -1)); s.value = prefs.quick[i];
+  s.onchange = () => { prefs.quick[i] = +s.value; savePrefs(); showQuick(); showExposure(); };
+});
+showQuick();
 $('iso2').onclick = e => { const v = e.target.dataset.iso; if (v) change(PROP.Iso, +v); };
 /* Auto an; noch ein Tipp: zurück zum letzten festen Wert */
 $('isoAuto').onclick = () => {
@@ -1507,7 +1536,7 @@ function showState() {
   if (on !== recOn) { recOn = on; recSince = on ? Date.now() : 0; showTally(); }
   for (const b of [$('shoot'), $('shoot2')]) b.classList.toggle('on', on && mode() === 'video' || counting);
   const t = Math.floor((Date.now() - recSince) / 1000), p = n => String(n).padStart(2, '0');
-  $('rec').textContent = on ? `AUFNAHME ${t >= 3600 ? Math.floor(t / 3600) + ':' : ''}${p(Math.floor(t / 60) % 60)}:${p(t % 60)}` : 'Keine Aufnahme';
+  $('rec').textContent = on ? `${t >= 3600 ? Math.floor(t / 3600) + ':' : ''}${p(Math.floor(t / 60) % 60)}:${p(t % 60)}` : '';
   $('batt').textContent = BATT[cam?.props.get(PROP.Battery)] ?? '';
 }
 setInterval(() => { if (running && pro()) showState(); }, 500);
