@@ -101,16 +101,19 @@ dialog input{width:100%;min-height:52px;font:inherit;font-size:18px;color:inheri
 #live.clean #menu{display:block}
 #full{position:absolute;z-index:3;right:20px;top:20px;min-height:44px;padding:0 14px;border-radius:12px;background:#0b0c0de0;border:1.5px solid #fff6;font-size:14px;display:flex;align-items:center;gap:8px}
 #full svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-#exp{position:absolute;z-index:3;left:12px;right:12px;bottom:12px;background:#0b0c0de8;padding:10px 12px;display:grid;gap:8px;border-radius:14px}
-.ctl{display:grid;grid-template-columns:62px 52px 1fr 52px;align-items:center;gap:6px}
-.ctl span{font-size:14px;color:var(--mute)}
-.ctl button{height:48px;border-radius:10px;background:var(--line);font-size:24px;line-height:1}
-.ctl select{height:48px;width:100%;min-width:0;font:inherit;font-weight:650;color:inherit;background:var(--panel);border:1.5px solid var(--line);border-radius:10px;text-align:center;text-align-last:center;appearance:none;opacity:1}
+/* Leiste „Werte“: liegt unter dem Bild, layout() macht dafür Platz */
+#exp{position:absolute;z-index:3;left:8px;right:8px;bottom:8px;display:grid;grid-template-columns:1fr 1fr;gap:8px 14px}
+body:not([data-pro]) #exp{left:18px;right:18px;bottom:18px}
+.ctl{display:grid;grid-template-columns:38px 1fr 38px;align-items:center;gap:2px 4px}
+.ctl span{grid-column:1/-1;line-height:1.15}
+#exp .ctl span{font-size:12px}.ctl span{color:var(--mute)}
+.ctl button{height:38px;padding:0;border-radius:9px;background:var(--line);font-size:20px;line-height:1}
+.ctl select{height:38px;padding:0;font-size:15px!important;width:100%;min-width:0;font:inherit;font-weight:650;color:inherit;background:var(--panel);border:1.5px solid var(--line);border-radius:10px;text-align:center;text-align-last:center;appearance:none;opacity:1}
 .ctl select:disabled{color:var(--mute);border-color:transparent}
-#exp #isoAuto{font-size:15px;font-weight:650}
+#exp #isoAuto{font-size:13px;font-weight:650}
 #isoAuto[aria-pressed=true]{background:#fff!important;color:#111}
-.ctl.iso{grid-template-columns:62px 52px 1fr 52px 64px}
-#expNote{font-size:13px;color:var(--mute)}
+.ctl.iso{grid-template-columns:38px 1fr 38px 42px}
+#expNote{font-size:12px;line-height:1.2;color:var(--mute);grid-column:1/-1}
 /* ---- Modi ---- */
 #modes{display:grid;gap:8px;border:0;padding:0}
 .mode{display:grid;grid-template-columns:34px 1fr;column-gap:12px;align-items:center;text-align:left;min-height:64px;padding:8px 14px;border-radius:14px;background:var(--panel);border:2px solid var(--line);width:100%}
@@ -145,7 +148,7 @@ body:not([data-mode=booth]) :is(#sBooth,#booth){display:none!important}
 body[data-pro] #bar{grid-template-columns:repeat(5,1fr)}
 #tBox{position:absolute;z-index:4;left:50%;bottom:16px;transform:translateX(-50%);width:min(420px,calc(100% - 32px));background:#0b0c0df2;border-radius:14px;padding:10px 14px}
 #pCount{position:absolute;inset:0;display:grid;place-items:center;font-size:44cqmin;font-weight:800;line-height:1;color:#fffc;text-shadow:0 0 .1em #000c;font-variant-numeric:tabular-nums;pointer-events:none}
-#side{display:none;position:absolute;z-index:3;left:18px;right:18px;bottom:18px;grid-template-columns:repeat(3,1fr);gap:10px}
+#side{display:none;position:absolute;z-index:3;left:18px;right:18px;bottom:18px;grid-template-columns:repeat(4,1fr);gap:6px}
 #live.clean #side{display:grid}
 #side .ctl{grid-template-columns:1fr 1fr;gap:4px}#side .ctl :is(span,select){grid-column:1/-1}
 #side .ctl span{order:0;font-size:13px;line-height:1.2}#side select{order:1;height:40px}#side button{order:2;height:44px}
@@ -189,6 +192,8 @@ body[data-pro] #bar{grid-template-columns:repeat(5,1fr)}
 #gBig img{width:100%;max-height:62dvh;object-fit:contain;display:block;border-radius:8px;margin-bottom:12px}
 .acts{display:flex;flex-wrap:wrap;gap:8px}.acts button{min-height:52px;padding:0 20px;border-radius:12px;background:var(--line);font-weight:600}
 @media (prefers-reduced-motion:reduce){#view.rec #rec::before,#booth.flash::after{animation-duration:.01s;animation-iteration-count:1}}
+/* Flache Bildschirme: links reicht der Platz nur für die Auswahl, nicht für − und + */
+@media (orientation:landscape) and (max-height:398px){#side .ctl:nth-child(4) button{display:none}}
 @media (orientation:landscape){
   #start{max-width:900px}
   #info{max-width:calc(50% - 76px);overflow:hidden;white-space:nowrap}
@@ -218,14 +223,11 @@ body[data-pro] #bar{grid-template-columns:repeat(5,1fr)}
   #side .ctl{position:absolute;pointer-events:auto;right:var(--rx);width:var(--cw);grid-template-columns:1fr 1fr!important;gap:3px}
   #side .ctl:nth-child(1){top:8px}#side .ctl:nth-child(2){bottom:10px}
   #side .ctl:nth-child(3){right:auto;left:var(--lx);bottom:10px}[data-mode=video] #side.quick .ctl:nth-child(3){bottom:58px}
-  #side .ctl span{grid-column:1/-1;text-align:center}#side select{height:34px;padding:0}#side button{height:40px}
+  #side .ctl:nth-child(4){right:auto;left:var(--lx);top:130px}
+  #side .ctl span{grid-column:1/-1;text-align:center}#side select{height:34px;padding:0}#side button{height:40px}#side .ctl:nth-child(4) select{font-size:13px!important}
   #shoot2{left:auto;right:calc(var(--rx) + var(--cw) / 2 - 32px);bottom:auto;top:calc(50% - 32px);width:64px;height:64px}
   #live.clean #rec{left:auto;right:var(--rx);top:calc(50% + 36px);bottom:auto;background:none}
-  #exp{grid-template-columns:repeat(3,1fr);gap:4px 14px}
-  .ctl{grid-template-columns:44px 1fr 44px}.ctl span{grid-column:1/-1;line-height:1}
-  .ctl.iso{grid-template-columns:44px 1fr 44px 56px}#exp{grid-template-columns:1fr 1fr 1.35fr!important}
-  .ctl button,.ctl select{height:44px}
-  #expNote{grid-column:1/-1}
+  #exp{grid-template-columns:1fr 1fr 1.3fr 1.1fr;gap:4px 14px}
   #live{flex-direction:row}
   #info{position:absolute;z-index:2;top:0;left:0;background:none;text-shadow:0 1px 3px #000;gap:16px}
   #bar{display:grid;grid-template-columns:58px 58px;align-content:space-evenly;justify-items:center;padding:4px max(4px,env(safe-area-inset-right)) 4px 4px}
@@ -375,7 +377,7 @@ const OP = {
   KeepDeviceOn: 0x911D, ReleaseOn: 0x9128, ReleaseOff: 0x9129,
   GetViewFinderData: 0x9153, RequestLevel: 0x913E, DoAf: 0x9154, TouchAf: 0x915B, AfCancel: 0x9160
 };
-const PROP = { Aperture: 0xD101, Shutter: 0xD102, Iso: 0xD103, CaptureDestination: 0xD11C, Battery: 0xD111, Record: 0xD1B8, FixedMovie: 0xD1C2, EvfOutput: 0xD1B0, EvfMode: 0xD1B1 };
+const PROP = { Wb: 0xD109, ColorTemp: 0xD10A, Aperture: 0xD101, Shutter: 0xD102, Iso: 0xD103, CaptureDestination: 0xD11C, Battery: 0xD111, Record: 0xD1B8, FixedMovie: 0xD1C2, EvfOutput: 0xD1B0, EvfMode: 0xD1B1 };
 
 /* Klartext zu Canons Zahlencodes */
 const NAMES = {
@@ -383,6 +385,8 @@ const NAMES = {
   [PROP.Aperture]: {0:'Auto',65535:'Auto',176:'Auto',8:'f/1',11:'f/1,1',12:'f/1,2',13:'f/1,2',16:'f/1,4',19:'f/1,6',20:'f/1,8',21:'f/1,8',24:'f/2',27:'f/2,2',28:'f/2,5',29:'f/2,5',32:'f/2,8',35:'f/3,2',36:'f/3,5',37:'f/3,5',40:'f/4',44:'f/4,5',43:'f/4,5',45:'f/5',48:'f/5,6',51:'f/6,3',52:'f/6,7',53:'f/7,1',56:'f/8',59:'f/9',60:'f/9,5',61:'f/10',64:'f/11',67:'f/13',68:'f/13',69:'f/14',72:'f/16',75:'f/18',76:'f/19',77:'f/20',80:'f/22',83:'f/25',84:'f/27',85:'f/29',88:'f/32',91:'f/36',92:'f/38',93:'f/40',96:'f/45',99:'f/51',100:'f/54',101:'f/57',104:'f/64',107:'f/72',108:'f/76',109:'f/81',112:'f/91'},
   [PROP.Iso]: {65535:'Auto',40:'6',48:'12',56:'25',64:'50',67:'64',69:'80',72:'100',75:'125',77:'160',80:'200',83:'250',85:'320',88:'400',91:'500',93:'640',96:'800',99:'1000',101:'1250',104:'1600',107:'2000',109:'2500',112:'3200',115:'4000',117:'5000',120:'6400',123:'8000',125:'10000',128:'12800',131:'16000',133:'20000',136:'25600',139:'32000',141:'40000',144:'51200',147:'64000',149:'80000',152:'102400',160:'204800',168:'409600',176:'819200',0:'Auto',1:'Auto'}
 };
+NAMES[PROP.Wb] = { 0: 'Auto', 23: 'Auto Weiß', 1: 'Tageslicht', 8: 'Schatten', 2: 'Wolken', 3: 'Kunstlicht', 4: 'Leuchtstoff', 5: 'Blitz', 6: 'Manuell', 15: 'Manuell 2', 16: 'Manuell 3', 18: 'Manuell 4', 19: 'Manuell 5' };
+const KELVIN = 100000;      // Weißabgleich als Zahl: Voreinstellung direkt, Kelvin als 100000 + K
 const label = (prop, v) => NAMES[prop][v] ?? 'Code ' + hex(v);
 
 class UserError extends Error {}
@@ -587,7 +591,7 @@ class Eos {
         const id = hex(type) + (len >= 12 ? '/' + hex(v.getUint32(o + 8, true)) : '');
         if (!this.logEvents.has(id)) { this.logEvents.add(id); log('Ereignis', id, 'Länge', len, Array.from({ length: Math.min((len - 8) >> 2, 8) }, (_, i) => v.getUint32(o + 8 + i * 4, true)).join(',')); }
       }
-      if ((type === 0xC189 || type === 0xC18A) && len >= 12 && NAMES[v.getUint32(o + 8, true)]) changed = true;
+      if ((type === 0xC189 || type === 0xC18A) && len >= 12 && (NAMES[v.getUint32(o + 8, true)] || v.getUint32(o + 8, true) === PROP.ColorTemp)) changed = true;
       o += len;
     }
     if (changed) this.onexposure?.();
@@ -637,8 +641,11 @@ class Eos {
   }
 
   async expose(prop, value) {
-    let rc;
-    for (let i = 0; i < 10; i++) { rc = await this.set(prop, value); if (rc !== BUSY) break; await sleep(80); }
+    let rc; const put = async (p, v) => { for (let i = 0; i < 10; i++) { rc = await this.set(p, v); if (rc !== BUSY) break; await sleep(80); } return rc; };
+    if (prop === PROP.Wb && value >= KELVIN) {
+      if ((this.props.get(PROP.Wb) & 0xFF) !== 9) await put(PROP.Wb, 9); else rc = OK;
+      if (rc === OK) await put(PROP.ColorTemp, value - KELVIN);
+    } else await put(prop, value);
     await this.events();
     if (rc !== OK) throw new UserError(rc === BUSY ? 'Die Kamera ist gerade beschäftigt. Versuch es noch einmal.' : 'Die Kamera nimmt diesen Wert gerade nicht an.');
   }
@@ -766,7 +773,7 @@ class DemoCam {
     this.ptp = { dev: { opened: true } }; this.info = { model: 'Demo' }; this.t0 = performance.now();
     this.cv = Object.assign(document.createElement('canvas'), { width: 960, height: 640 });
     const range = (prop, a, b) => Object.keys(NAMES[prop]).map(Number).filter(x => x >= a && x <= b && [0, 3, 5].includes(x & 7));
-    this.props = new Map([[PROP.Shutter, 0x65], [PROP.Aperture, 0x20], [PROP.Iso, 0x60], [PROP.EvfOutput, 2], [PROP.Battery, 4]]);
+    this.props = new Map([[PROP.Shutter, 0x65], [PROP.Aperture, 0x20], [PROP.Iso, 0x60], [PROP.EvfOutput, 2], [PROP.Battery, 4], [PROP.Wb, 0], [PROP.ColorTemp, 5200]]);
     this.choices = new Map([[PROP.Shutter, range(PROP.Shutter, 0x38, 0x98)], [PROP.Aperture, range(PROP.Aperture, 0x20, 0x50)], [PROP.Iso, [0, ...range(PROP.Iso, 0x48, 0x80)]]]);
   }
   space = { w: 6000, h: 4000 }; level = null; frames = []; target = 'A'; spot = null; blurs = { A: 0, B: 7, bg: 7 };
@@ -781,7 +788,7 @@ class DemoCam {
   async takePhoto() { this.pause = true; await sleep(700); this.pause = false; return { name: 'DEMO.JPG', blob: await new Promise(r => this.cv.toBlob(r, 'image/jpeg', .9)) }; }
   async connect() {} async events() {} async keepAlive() {} async close() {}
   async focus() { await sleep(800); } async shoot() { await sleep(400); }
-  async expose(prop, v) { await sleep(60); this.props.set(prop, v); this.onexposure?.(); }
+  async expose(prop, v) { await sleep(60); if (prop === PROP.Wb && v >= KELVIN) { this.props.set(PROP.ColorTemp, v - KELVIN); v = 9; } this.props.set(prop, v); this.onexposure?.(); }
   async frame() {
     await sleep(33);
     const g = this.cv.getContext('2d'), t = (performance.now() - this.t0) / 1000, p = x => this.props.get(x);
@@ -789,6 +796,8 @@ class DemoCam {
     const ev = p(PROP.Iso) ? ((p(PROP.Iso) - 0x60) - (p(PROP.Aperture) - 0x20) - (p(PROP.Shutter) - 0x65)) / 8 : 0;
     g.fillStyle = '#5b5348'; g.fillRect(0, 0, 960, 640);
     g.fillStyle = '#3a342d'; g.fillRect(0, 470, 960, 170);
+    const k = { 1: 5200, 8: 7000, 2: 6000, 3: 3200, 4: 4000, 5: 6000, 9: p(PROP.ColorTemp) }[p(PROP.Wb)] ?? 5200;
+    if (k !== 5200) this.tint = k > 5200 ? `rgba(255,130,0,${Math.min(.35, (k - 5200) / 11000)})` : `rgba(0,90,255,${Math.min(.4, (5200 - k) / 6500)})`; else this.tint = '';
     this.level = { roll: Math.sin(t * .4) * 4, pitch: -2 };
     for (const k in this.blurs) this.blurs[k] += ((k === this.target ? 0 : 7) - this.blurs[k]) * .3;
     const blur = n => { g.filter = n > .4 ? `blur(${n.toFixed(1)}px)` : 'none'; }, pos = this.people();
@@ -801,7 +810,7 @@ class DemoCam {
     const box = (state, x, y, r) => ({ state, x: (x - r) * 6.25, y: (y - r) * 6.25, w: r * 12.5, h: r * 12.5 });
     this.frames = ['A', 'B'].map(k => box(k === this.target ? 20 : 32, pos[k], 400, 52));
     if (this.target === 'bg') this.frames.push(box(17, this.spot.x, this.spot.y, 40));
-    g.filter = 'none'; g.fillStyle = ev < 0 ? `rgba(0,0,0,${1 - 2 ** Math.max(ev, -6)})` : `rgba(255,255,255,${1 - 2 ** -ev})`; g.fillRect(0, 0, 960, 640);
+    g.filter = 'none'; if (this.tint) { g.fillStyle = this.tint; g.fillRect(0, 0, 960, 640); } g.fillStyle = ev < 0 ? `rgba(0,0,0,${1 - 2 ** Math.max(ev, -6)})` : `rgba(255,255,255,${1 - 2 ** -ev})`; g.fillRect(0, 0, 960, 640);
     const b = await new Promise(r => this.cv.toBlob(r, 'image/jpeg', .8));
     return new Uint8Array(await b.arrayBuffer());
   }
@@ -908,24 +917,25 @@ function layout() {
   const v = $('view'), a = cv.width / cv.height; if (!v.clientWidth) return;
   const rim = mode() === 'booth' ? 0 : tally.frame ? 28 : tally.state() ? 24 : 0;   // Platz für den Tally-Rahmen, damit er nichts vom Bild verdeckt
   const W = v.clientWidth, H = v.clientHeight, st = $('stage').style;
+  const clean = $('live').classList.contains('clean'), open = mode() !== 'booth' && !clean && !$('exp').hidden;
+  const bar = open ? H - $('exp').offsetTop + 8 : 0;      // Höhe, die die Leiste „Werte“ unten braucht
   if (!pro()) {
-    const w = Math.min(W - rim, (H - rim) * a);
-    st.width = w + 'px'; st.height = w / a + 'px'; st.left = st.top = ''; return;
+    const w = Math.min(W - rim, (H - Math.max(rim / 2, bar) - rim / 2) * a);
+    st.width = w + 'px'; st.height = w / a + 'px'; st.left = open ? (W - w) / 2 + 'px' : ''; st.top = open ? rim / 2 + (H - bar - rim / 2 - w / a) / 2 + 'px' : ''; return;
   }
   /* Video: Ränder für Histogramm, ISO und Werte freihalten. Reicht der schwarze Rand schon, bleibt das Bild mittig. */
-  const clean = $('live').classList.contains('clean'), open = !clean && !$('exp').hidden;
   let w, h, x, y;
   if (W > H) {
     /* So hoch wie der Bildschirm; nur wenn für die Spalten weniger als 84 Pixel blieben, etwas kleiner */
     const MIN = 84, sides = clean ? 2 : 1;
-    w = Math.min(W - MIN * sides, H * a); h = w / a; y = (H - h) / 2;
+    w = Math.min(W - MIN * sides, (H - bar) * a); h = w / a; y = (H - bar - h) / 2;
     x = clean || (W - w) / 2 >= 116 ? (W - w) / 2 : W - w;
     const cw = Math.min(124, x - 8), V = $('live').style;
     V.setProperty('--cw', cw + 'px'); V.setProperty('--lx', (x - cw) / 2 + 'px'); V.setProperty('--rx', Math.max(4, (W - x - w - cw) / 2) + 'px');
     $('live').classList.remove('tight');
   } else {
     let t = 44, b = clean ? 312 : 106;
-    if (open) { t = 186; b = $('exp').offsetHeight + 20; }
+    if (open) { t = 186; b = bar; }
     const tight = H - t - b < 140; $('live').classList.toggle('tight', tight); if (tight) { t = 44; b = open ? b : 12; if (H - t - b < 140) b = 12; }
     w = Math.min(W, H * a); h = w / a; x = (W - w) / 2; y = (H - h) / 2;
     if (y < t || H - y - h < b) { h = Math.min(H - t - b, W / a); w = h * a; x = (W - w) / 2; y = t + (H - t - b - h) / 2; }
@@ -1284,6 +1294,36 @@ const makeRows = (box, auto) => [[PROP.Shutter, 'Zeit'], [PROP.Aperture, 'Blende
   return { prop, minus, plus, sel, key: '' };
 });
 const rows = makeRows('exp', true), sideRows = makeRows('side', false);
+/* Weißabgleich: Liste mit Voreinstellungen und Kelvin; − und + gehen in 100er-Schritten durch die Kelvin-Werte */
+const wbRows = ['exp', 'side'].map(box => {
+  const d = document.createElement('div'); d.className = 'ctl';
+  d.innerHTML = '<span>Weißabgleich</span><button aria-label="100 Kelvin weniger">−</button><select aria-label="Weißabgleich"></select><button aria-label="100 Kelvin mehr">+</button>';
+  const [minus, plus] = d.querySelectorAll('button'), sel = d.querySelector('select');
+  const step = n => { const now = wbNow(); change(PROP.Wb, KELVIN + Math.max(2500, Math.min(10000, now >= KELVIN ? now - KELVIN + n * 100 : Math.round((cam.props.get(PROP.ColorTemp) || 5200) / 100) * 100))); };
+  minus.onclick = () => step(-1); plus.onclick = () => step(1); sel.onchange = () => change(PROP.Wb, +sel.value);
+  if (box === 'side') d.querySelector('span').textContent = 'WB';
+  $(box).append(d); return { minus, plus, sel, key: '' };
+});
+function wbNow() {
+  const w = wanted.get(PROP.Wb); if (w !== undefined) return w;
+  const v = cam?.props.get(PROP.Wb); if (v === undefined) return undefined;
+  return (v & 0xFF) === 9 ? KELVIN + (cam.props.get(PROP.ColorTemp) || 5200) : v & 0xFF;
+}
+function showWb() {
+  const now = wbNow(), known = Object.keys(NAMES[PROP.Wb]).map(Number), all = (cam.choices.get(PROP.Wb) || []).map(x => x & 0xFF);
+  /* Reihenfolge wie im Kameramenü, nicht nach Zahlencode */
+  const order = [0, 23, 1, 8, 2, 3, 4, 5, 6, 15, 16, 18, 19], list = order.filter(v => known.includes(v) && (all.length ? all.includes(v) : [0, 1, 8, 2, 3, 4].includes(v)));
+  const opts = list.map(v => [label(PROP.Wb, v), v]);
+  if (now !== undefined && now < KELVIN && !list.includes(now)) opts.unshift([label(PROP.Wb, now), now]);
+  if (!all.length || all.includes(9)) for (let k = 2500; k <= 10000; k += 100) opts.push([k + ' K', KELVIN + k]);
+  if (now >= KELVIN && !opts.some(o => o[1] === now)) opts.push([now - KELVIN + ' K', now]);
+  const kelvin = !all.length || all.includes(9), key = opts.map(o => o[1]).join();
+  for (const w of wbRows) {
+    if (key !== w.key) { w.key = key; w.sel.replaceChildren(...opts.map(([t, v]) => new Option(t, v))); }
+    if (now === undefined) { w.sel.replaceChildren(new Option('–', '')); w.key = ''; } else w.sel.value = now;
+    w.sel.disabled = now === undefined; w.minus.disabled = now === undefined || !kelvin || now <= KELVIN + 2500 && now >= KELVIN; w.plus.disabled = now === undefined || !kelvin || now >= KELVIN + 10000;
+  }
+}
 /* Schnellwahl: zwei frei belegbare ISO-Knöpfe, -1 = kein Knopf */
 const ISO_LIST = Object.entries(NAMES[PROP.Iso]).map(([v, t]) => [+v, t]).filter(([v, t], i, all) => (v === 0 || /^\d+$/.test(t)) && all.findIndex(x => x[1] === t) === i).sort((a, b) => a[0] - b[0]);
 function showQuick() {
@@ -1320,11 +1360,12 @@ function showExposure() {
     w.sel.disabled = !free;
     w.minus.disabled = !free || w.sel.selectedIndex <= 0; w.plus.disabled = !free || w.sel.selectedIndex >= w.sel.options.length - 1;
   }
+  showWb();
   const iso = rows[2], isoNow = iso.sel.value === '' ? undefined : +iso.sel.value;
   if (isoNow) lastIso = isoNow;
   for (const b of $('iso2').children) { b.disabled = iso.sel.disabled || ![...iso.sel.options].some(o => o.value === b.dataset.iso); b.setAttribute('aria-pressed', isoNow === +b.dataset.iso); }
   $('isoAuto').disabled = iso.sel.disabled; $('isoAuto').setAttribute('aria-pressed', isoNow === 0);
-  note.hidden = !locked; note.textContent = 'Gesperrte Werte bestimmt die Kamera selbst. Für alle drei stell das Moduswahlrad auf M.';
+  if (note.hidden !== !locked) { note.hidden = !locked; layout(); } note.textContent = 'Gesperrte Werte bestimmt die Kamera selbst. Für alle drei stell das Moduswahlrad auf M.';
 }
 /* Bei schnellem Tippen geht nur der letzte Wert an die Kamera */
 async function change(prop, value) {
@@ -1335,7 +1376,7 @@ async function change(prop, value) {
     try { await cam.expose(p, v); } catch (e) { log('Wert', hex(p), hex(v), e.message); if (running) hint(e instanceof UserError ? e.message : 'Hat nicht geklappt: ' + e.message, 3000); }
     if (wanted.get(p) === v) wanted.delete(p);
   }
-  wanted.clear(); sending = false; showExposure();
+  wanted.clear(); sending = false; showExposure(); layout();
 }
 $('bExp').onclick = () => { $('tBox').hidden = true; $('bTimer').setAttribute('aria-pressed', false); const x = $('exp'); x.hidden = !x.hidden; $('live').classList.toggle('withexp', !x.hidden); $('bExp').setAttribute('aria-pressed', !x.hidden); showExposure(); layout(); };
 
