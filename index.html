@@ -260,7 +260,8 @@ body[data-pro] #bar{grid-template-columns:repeat(5,1fr)}
   <div id="modes" role="group" aria-label="Modus"></div>
   <details id="help"><summary>So verbindest du die Kamera</summary>
   <ol>
-    <li><b>WLAN und Bluetooth an der Kamera ausschalten.</b> Sonst sperren viele Canon-Modelle den USB-Anschluss.</li>
+    <li><b>WLAN und Bluetooth an der Kamera ausschalten.</b> Sonst sperren viele Modelle den USB-Anschluss.</li>
+    <li><b>USB-Modus im Kameramenü:</b><br>Canon: meist nichts nötig, sonst „Foto-Import/Fernsteuerung“<br>Sony: „PC-Fernbedienung“ (PC Remote)<br>Lumix: „PC(Tether)“<br>Fujifilm: „USB Tether-Aufnahme Auto“</li>
     <li><b>Kamera einschalten und per Kabel ans Handy.</b> Fragt Android, welche App geöffnet werden soll: abbrechen.</li>
     <li><b>Verbinden tippen</b> und die Kamera in der Liste auswählen.</li>
   </ol>
@@ -417,15 +418,15 @@ class Ptp {
     if (!d.configuration) await d.selectConfiguration(1);
     const itf = d.configuration.interfaces.find(i => i.alternates.some(a => a.interfaceClass === 6));
     log('Interfaces:', d.configuration.interfaces.map(i => i.interfaceNumber + ':Klasse' + i.alternate.interfaceClass).join(' '));
-    if (!itf) throw new UserError('Die Kamera ist im falschen USB-Modus (vermutlich Webcam oder Laufwerk).\nStell im Kameramenü die USB-Verbindung auf „Foto-Import/Fernsteuerung“ und stecke das Kabel neu ein.');
+    if (!itf) throw new UserError('Die Kamera ist im falschen USB-Modus (vermutlich Webcam oder Laufwerk).\nStell im Kameramenü die USB-Verbindung auf ' + (BRANDS[d.vendorId] || BRANDS[0x04A9]).usb + ' und stecke das Kabel neu ein.');
     const alt = itf.alternates.find(a => a.interfaceClass === 6);
     const bulk = dir => alt.endpoints.find(e => e.type === 'bulk' && e.direction === dir);
     this.itf = itf.interfaceNumber;
-    this.in = bulk('in'); this.out = bulk('out');
+    this.in = bulk('in'); this.out = bulk('out'); this.intr = alt.endpoints.find(e => e.type === 'interrupt' && e.direction === 'in');
     try { await d.claimInterface(this.itf); }
     catch (e) {
       log('claimInterface:', e.message);
-      throw new UserError('Eine andere App hält die Kamera gerade fest.\nSchließe Canon-, Galerie- und Dateien-Apps, stecke das Kabel neu ein und tippe wieder auf Verbinden.');
+      throw new UserError('Eine andere App hält die Kamera gerade fest.\nSchließe ' + (BRANDS[d.vendorId] || BRANDS[0x04A9]).name + '-, Galerie- und Dateien-Apps, stecke das Kabel neu ein und tippe wieder auf Verbinden.');
     }
   }
 
@@ -441,6 +442,9 @@ class Ptp {
       try { await this.dev.clearHalt(dir, ep.endpointNumber); } catch {}
     await sleep(300);
   }
+
+  /* „Noch kein neues Bild“ ist kein Fehler; alles andere nur beim ersten Mal ins Protokoll */
+  quiet(op, params, rc) { if (this.dev.vendorId === 0x04A9) return false; const k = [op, params[0], rc].join(); if (this.said?.has(k)) return true; (this.said ??= new Set()).add(k); return false; }
 
   async write(type, code, tid, payload) {
     const buf = new Uint8Array(12 + payload.byteLength), v = new DataView(buf.buffer);
@@ -468,12 +472,23 @@ class Ptp {
     while (have < 12) { const c = await this.chunk(); parts.push(c); have += c.length; }
     let b = join();
     const len = new DataView(b.buffer, b.byteOffset).getUint32(0, true);
-    if (len < 12 || len > 64e6) throw new Error('Ungültige Antwortlänge ' + len);
+    if (len < 12 || len > 256e6) throw new Error('Ungültige Antwortlänge ' + len);
     while (have < len) { const c = await this.chunk(); parts.push(c); have += c.length; }
     b = join();
     if (have > len) this.rest = b.subarray(len);
     const v = new DataView(b.buffer, b.byteOffset, len);
     return { type: v.getUint16(4, true), code: v.getUint16(6, true), tid: v.getUint32(8, true), body: b.subarray(12, len) };
+  }
+
+  /* Meldungen der Kamera abholen, manche Gehäuse stocken sonst */
+  async listen(fn) {
+    for (let bad = 0; this.intr && this.dev.opened && bad < 5;) {
+      try {
+        const r = await this.dev.transferIn(this.intr.endpointNumber, 1024), v = r.data;
+        if (r.status === 'stall') { bad++; await this.dev.clearHalt('in', this.intr.endpointNumber); continue; }
+        if (v?.byteLength >= 12) { bad = 0; fn?.(v.getUint16(6, true), v.byteLength >= 16 ? v.getUint32(12, true) : 0); } else await sleep(50);
+      } catch { bad++; await sleep(200); }
+    }
   }
 
   /* Befehle laufen streng nacheinander, damit sich Live-Bild und Tasten nicht überholen */
@@ -490,9 +505,9 @@ class Ptp {
         if (c.tid !== tid && !(op === OP.OpenSession)) { log('Alte Antwort übersprungen', hex(c.code)); continue; }
         if (c.type === 2) data = c.body;
         else if (c.type === 3) {
-          if (c.code !== OK && !(op === OP.GetViewFinderData && (c.code === BUSY || c.code === NOT_READY)))
+          if (c.code !== OK && !(op === OP.GetViewFinderData && (c.code === BUSY || c.code === NOT_READY)) && !this.quiet(op, params, c.code))
             log('Befehl', hex(op), params.map(hex).join(','), '->', hex(c.code));
-          return { rc: c.code, data };
+          return { rc: c.code, data, tid };
         }
       }
     };
@@ -778,6 +793,653 @@ class Eos {
         await this.ptp.cmd(OP.SetRemoteMode, [0]);
         await this.ptp.cmd(OP.SetEventMode, [0]);
         await this.ptp.cmd(OP.CloseSession);
+      })(), 3000);
+    } catch (e) { log('Beenden:', e.message); }
+    try { await this.ptp.dev.close(); } catch {}
+  }
+}
+
+/* ---------- Gemeinsames für Sony, Lumix und Fujifilm ----------
+   Diese Kameras schicken Werte in eigener Form (z. B. 1/125 als Bruch). Die Oberfläche rechnet mit Canons Zahlencodes;
+   hier wird über den Klartext übersetzt, Werte ohne Canon-Code (z. B. f/1,7) bekommen einen eigenen. */
+const BRANDS = {
+  0x04A9: { name: 'Canon', usb: '„Foto-Import/Fernsteuerung“' },
+  0x054C: { name: 'Sony', usb: '„PC-Fernbedienung“ (PC Remote)' },
+  0x04DA: { name: 'Lumix', usb: '„PC(Tether)“' },
+  0x04CB: { name: 'Fujifilm', usb: '„USB Tether-Aufnahme Auto“ (USB TETHER SHOOTING AUTO)' }
+};
+const TEXTS = {}; let nextCode = 2000;
+function codeFor(prop, text) {
+  const m = TEXTS[prop] ??= new Map(Object.entries(NAMES[prop]).reverse().map(([k, t]) => [t, +k]));
+  if (!m.has(text)) { NAMES[prop][nextCode] = text; m.set(text, nextCode++); }
+  return m.get(text);
+}
+const komma = (n, d = 1) => String(+n.toFixed(d)).replace('.', ',');
+const secText = s => s >= .29 ? komma(s) + ' s' : '1/' + Math.round(1 / s);
+const fText = f => 'f/' + komma(f, f < 1 ? 2 : 1);
+
+/* Öffnet Anschluss und Sitzung; eine hängende Verbindung wird einmal zurückgesetzt */
+async function hello(p) {
+  await p.open();
+  let r;
+  try { r = await timeout(p.cmd(OP.GetDeviceInfo), 4000); if (r.rc !== OK || !r.data) throw new Error(hex(r.rc)); }
+  catch (e) {
+    log('Erster Versuch:', e.message, '- setze Verbindung zurück');
+    await p.recover();
+    r = await timeout(p.cmd(OP.GetDeviceInfo), 6000);
+    if (r.rc !== OK || !r.data) throw new Error('GetDeviceInfo ' + hex(r.rc));
+  }
+  const info = parseDeviceInfo(r.data);
+  log('Kamera:', info.maker, '|', info.model, '|', info.version); log('Befehle:', [...info.ops].map(x => x.toString(16)).join(' '));
+  p.tid = 0; r = await p.cmd(OP.OpenSession, [1]);
+  if (r.rc === ALREADY_OPEN) { await p.cmd(OP.CloseSession); p.tid = 0; r = await p.cmd(OP.OpenSession, [1]); }
+  if (r.rc !== OK) throw new Error('OpenSession ' + hex(r.rc));
+  p.tid = 1; return info;
+}
+function parseObjectInfo(b) {
+  const v = new DataView(b.buffer, b.byteOffset, b.byteLength); let name = '';
+  if (b.length > 53) for (let i = 0, o = 53; i < b[52] && o + 2 <= b.length; i++, o += 2) { const c = v.getUint16(o, true); if (c) name += String.fromCharCode(c); }
+  return { format: v.getUint16(4, true), size: v.getUint32(8, true), name };
+}
+
+class OtherCam {
+  constructor(dev) { this.ptp = new Ptp(dev); this.props = new Map([[PROP.EvfOutput, 2]]); this.choices = new Map(); this.raw = {}; this.frames = []; this.level = null; this.flat = true; this.rec = false; }
+  has(op) { return this.info.ops.has(op); }
+  locked = 'Steht das Moduswahlrad auf M?';
+  async keepAlive() {} async movieMode() {}
+  get recording() { return this.rec; }
+
+  /* text(roh) -> Klartext oder null; order(roh) sortiert die Auswahl so wie bei Canon */
+  show(prop, text, now, list, order) {
+    const m = new Map(), codes = [];
+    for (const r of order ? [...list].sort((a, b) => order(a) - order(b)) : list) {
+      const t = text(r); if (t === null) continue;
+      const c = codeFor(prop, t); if (!m.has(c)) { m.set(c, r); codes.push(c); }
+    }
+    this.raw[prop] = m; const t = now === undefined ? null : text(now);
+    this.store(prop, t === null ? undefined : codeFor(prop, t), codes);
+  }
+  store(prop, code, codes) {
+    if (this.props.get(prop) === code && String(this.choices.get(prop)) === String(codes)) return;
+    code === undefined ? this.props.delete(prop) : this.props.set(prop, code);
+    if (codes) this.choices.set(prop, codes); this.dirty = true;
+  }
+  done() { if (this.dirty) { this.dirty = false; this.onexposure?.(); } this.onstate?.(); }
+  async expose(prop, value) {
+    let ok;
+    if (prop === PROP.Wb && value >= KELVIN) { ok = (this.props.get(PROP.Wb) === 9 || await this.write(PROP.Wb, 9)) && await this.write(PROP.ColorTemp, value - KELVIN); }
+    else ok = await this.write(prop, value);
+    if (!ok) throw new UserError('Die Kamera nimmt diesen Wert gerade nicht an. ' + this.locked);
+  }
+}
+OtherCam.prototype.download = Eos.prototype.download;
+
+/* ---------- Sony Alpha, ZV, FX, RX (USB-Modus „PC-Fernbedienung“) ---------- */
+const SO = {
+  Connect: 0x9201, ExtInfo: 0x9202, Set: 0x9205, Control: 0x9207, GetAll: 0x9209, ObjectInfo: 0x1008,
+  Live: 0xFFFFC002, Shot: 0xFFFFC001,
+  Wb: 0x5005, F: 0x5007, Mode: 0x500E, Shutter: 0xD20D, Kelvin: 0xD20F, Focus: 0xD213, Ready: 0xD215, Battery: 0xD218, Movie: 0xD21D, Iso: 0xD21E,
+  LiveOn: 0xD221, Dest: 0xD222, Area: 0xD22C, Priority: 0xD25A, TouchOk: 0xD284, Half: 0xD2C1, Full: 0xD2C2, Rec: 0xD2C8, AfPoint: 0xD2DC, Touch: 0xD2E4
+};
+/* Belichtungszeiten älterer Gehäuse, die keine Liste melden: Zähler, Nenner */
+const SONY_TIMES = [[30,1],[25,1],[20,1],[15,1],[13,1],[10,1],[8,1],[6,1],[5,1],[4,1],[32,10],[25,10],[2,1],[16,10],[13,10],[1,1],[8,10],[6,10],[5,10],[4,10],...[3,4,5,6,8,10,13,15,20,25,30,40,50,60,80,100,125,160,200,250,320,400,500,640,800,1000,1250,1600,2000,2500,3200,4000,5000,6400,8000].map(n => [1, n])].map(([a, b]) => a * 65536 + b);
+const SONY_F = [100,110,120,140,160,180,200,220,250,280,320,350,400,450,500,560,630,710,800,900,1000,1100,1300,1400,1600,1800,2000,2200,2500,2900,3200];
+const SONY_WB = { 2: 0, 4: 1, 0x8011: 8, 0x8010: 2, 6: 3, 0x8002: 4, 0x8003: 4, 0x8001: 4, 0x8004: 4, 5: 4, 7: 5, 0x8012: 9, 0x8020: 6, 0x8021: 6, 0x8022: 6, 0x8023: 6 };
+const sonySec = r => (r >>> 16) / (r & 0xFFFF);
+const SONY_TEXT = {
+  [PROP.Shutter]: r => r === 0 ? 'Bulb' : r >>> 0 === 0xFFFFFFFF || !(r & 0xFFFF) || !(r >>> 16) ? 'Auto' : secText(sonySec(r)),
+  [PROP.Aperture]: r => r <= 0 || r >= 0xFFFE ? 'Auto' : fText(r / 100),
+  [PROP.Iso]: r => r >>> 24 ? null : r === 0xFFFFFF ? 'Auto' : String(r)
+};
+
+/* Liest PTP-Werte der Reihe nach; Typ 1-10 Zahlen, 0x4000 = Feld, 0xFFFF = Text */
+class Reader {
+  constructor(b, o = 0) { this.v = new DataView(b.buffer, b.byteOffset, b.byteLength); this.o = o; this.end = b.length; }
+  one(t) {
+    const v = this.v, p = this.o;
+    if (t === 0xFFFF) { let s = ''; for (let i = 0, n = v.getUint8(this.o++); i < n; i++, this.o += 2) { const c = v.getUint16(this.o, true); if (c) s += String.fromCharCode(c); } return s; }
+    this.o += [NaN, 1, 1, 2, 2, 4, 4, 8, 8, 16, 16][t] ?? NaN;
+    switch (t) { case 1: return v.getInt8(p); case 2: return v.getUint8(p); case 3: return v.getInt16(p, true); case 4: return v.getUint16(p, true); case 5: return v.getInt32(p, true); case 6: return v.getUint32(p, true); case 7: case 8: return v.getUint32(p, true) + v.getUint32(p + 4, true) * 2 ** 32; case 9: case 10: return 0; }
+    throw new Error('Typ ' + hex(t));
+  }
+  static base(t) { return t !== 0xFFFF && t & 0x4000 ? t & 0xBFFF : t; }
+  val(t) { if (t === Reader.base(t)) return this.one(t); const n = this.v.getUint32(this.o, true), a = []; this.o += 4; for (let i = 0; i < n; i++) a.push(this.one(t & 0xBFFF)); return a[0]; }
+  list(t) { const n = this.v.getUint16(this.o, true), a = []; this.o += 2; for (let i = 0; i < n; i++) a.push(this.one(Reader.base(t))); return a; }
+}
+
+/* Liste aller Eigenschaften: Code, Typ, beschreibbar, aktiv, Vorgabe, aktuell, dann Bereich oder Aufzählung */
+function parseSony(b, v3) {
+  const x = new Reader(b, 8), v = x.v, out = new Map();
+  try {
+    while (x.o + 6 < b.length) {
+      const o = x.o, code = v.getUint16(o, true), type = v.getUint16(o + 2, true), set = v.getUint8(o + 4), on = v.getUint8(o + 5), t = Reader.base(type); x.o += 6;
+      x.val(type); const now = x.val(type), form = x.o < b.length ? v.getUint8(x.o++) : 0; let list = null;
+      if (form === 1) { x.one(t); x.one(t); x.one(t); }
+      else if (form === 2) { list = x.list(type); if (v3 && x.o + 2 <= b.length && v.getUint16(x.o, true) < 0x200) { const l2 = x.list(type); if (!list.length) list = l2; } }
+      out.set(code, { type, now, list, free: v3 ? !!set && on === 1 : on === 1 || !!(set & 0x80) });
+    }
+  } catch (e) { if (!parseSony.told) { parseSony.told = true; log('Sony-Werte ab', x.o, e.message); } }
+  return out;
+}
+
+class Sony extends OtherCam {
+  space = { w: 640, h: 480 };
+  desc = new Map();
+  now(code) { return this.desc.get(code)?.now; }
+
+  async connect() {
+    const p = this.ptp; this.info = await hello(p);
+    const m = this.info.model; if (!/^sony/i.test(m)) this.info.model = 'Sony ' + m;
+    const wrong = () => new UserError('Die Kamera gibt über USB gerade kein Live-Bild frei.\nStell im Kameramenü die USB-Verbindung auf ' + BRANDS[0x054C].usb + ' und stecke das Kabel neu ein.');
+    if (!this.has(SO.Connect)) throw wrong();
+    for (const n of [1, 2]) { const { rc } = await p.cmd(SO.Connect, [n, 0, 0]); if (rc !== OK) { log('Anmeldung', n, hex(rc)); throw wrong(); } }
+    let r; for (let i = 0; i < 20; i++) { r = await p.cmd(SO.ExtInfo, [300, 1]); if (r.rc === OK && r.data?.length > 6) break; await sleep(100); }
+    this.v3 = !!r.data?.length && r.data[0] + r.data[1] * 256 >= 300; log('Sony-Protokoll', r.data?.length ? r.data[0] + r.data[1] * 256 : '-');
+    await p.cmd(SO.Connect, [3, 0, 0]);
+    await this.put(SO.Set, SO.Priority, 1, 1);
+    p.listen();
+    for (const end = Date.now() + 5000; Date.now() < end;) { await this.events(); if (this.desc.size && this.now(SO.LiveOn) !== 0) break; await sleep(100); }
+    if (!this.desc.size) throw new Error('keine Kamerawerte');
+    log('Sony-Werte:', this.desc.size, 'Live', this.now(SO.LiveOn), 'Ziel', this.now(SO.Dest), 'Modus', this.now(SO.Mode));
+    /* Fotos auf die Karte; nur an den Computer geschickte Bilder würden sonst in der Kamera hängen bleiben */
+    this.destBefore = this.now(SO.Dest);
+    if (this.destBefore !== undefined && this.destBefore !== 0x10) await this.dest(0x10);
+  }
+  async dest(n) { const d = this.desc.get(SO.Dest); if (!d || d.now === n || d.list && !d.list.includes(n)) return; const rc = await this.put(SO.Set, SO.Dest, n); if (rc === OK) { await this.until(() => this.now(SO.Dest) === n, 1500); } }
+
+  async put(op, code, value, type = this.desc.get(code)?.type ?? 4) {
+    const n = [0, 1, 1, 2, 2, 4, 4, 8, 8][type & 0xBFFF] || 2, d = new DataView(new ArrayBuffer(8));
+    d.setUint32(0, value >>> 0, true); return (await this.ptp.cmd(op, [code], new Uint8Array(d.buffer, 0, n))).rc;
+  }
+  press(code, down) { return this.put(SO.Control, code, down ? 2 : 1, 4); }
+  async until(test, ms) { for (const end = Date.now() + ms; ;) { await this.events(); if (test()) return true; if (Date.now() > end) return false; await sleep(60); } }
+
+  async events() {
+    const { rc, data } = await this.ptp.cmd(SO.GetAll); if (rc !== OK || !data || data.length < 14) return;
+    const d = parseSony(data, this.v3); if (!d.size) return; this.desc = d;
+    const row = (prop, code, plain, order) => { const x = d.get(code); if (x) this.show(prop, SONY_TEXT[prop], x.now, x.free ? x.list || plain : [], order); };
+    row(PROP.Shutter, SO.Shutter, SONY_TIMES, r => -sonySec(r)); row(PROP.Aperture, SO.F, SONY_F, r => r); row(PROP.Iso, SO.Iso, [], r => r === 0xFFFFFF ? 0 : r);
+    const wb = d.get(SO.Wb);
+    if (wb) this.store(PROP.Wb, SONY_WB[wb.now] ?? 6, wb.free ? [...new Set((wb.list || []).map(x => SONY_WB[x]).filter(x => x !== undefined))] : []);
+    const k = d.get(SO.Kelvin); if (k?.now > 1000) this.store(PROP.ColorTemp, k.now);
+    const mode = this.now(SO.Mode) & 0xFFFF; mode >= 0x8050 && mode <= 0x8054 || mode >= 0x8084 && mode <= 0x8087 ? this.props.set(PROP.FixedMovie, 1) : this.props.delete(PROP.FixedMovie);
+    const b = this.now(SO.Battery); this.battery = b >= 0 && b <= 100 ? `Akku ${b} %` : '';
+    const rec = this.now(SO.Movie); if (rec === 0 || rec === 1) this.rec = rec === 1;
+    this.done();
+  }
+
+  async frame() {
+    const { rc, data } = await this.ptp.cmd(OP.GetObject, [SO.Live]);
+    if (rc !== OK) { if ([0x200F, 0x2009, BUSY, 0x2002].includes(rc)) return null; throw new Error('Live-Bild: ' + hex(rc)); }
+    if (!data || data.length < 16) return null;
+    const v = new DataView(data.buffer, data.byteOffset, data.byteLength), u = o => v.getUint32(o, true);
+    let a = u(0), n = u(4); const at = u(8), len = u(12);
+    if (!(a >= 8 && n > 4 && a + n <= data.length && data[a] === 0xFF && data[a + 1] === 0xD8)) {
+      for (a = 0; a < data.length - 2 && !(data[a] === 0xFF && data[a + 1] === 0xD8 && data[a + 2] === 0xFF); a++); n = data.length - a; if (n < 100) return null;
+    } else this.frames = this.v3 && at >= 16 && len >= 72 && at + len <= data.length ? this.boxes(v, at, at + len) : [];
+    if (!this.seen) { this.seen = true; log('Live-Daten', data.length, a, n, at, len); }
+    return data.subarray(a, a + n);
+  }
+  /* Fokus- und Gesichtsrahmen: drei Blöcke mit je Rastergröße, Anzahl und Einträgen zu 24 Byte */
+  boxes(v, o, end) {
+    const out = []; o += 40;
+    for (let k = 0; k < 3 && o + 16 <= end; k++) {
+      const w = v.getUint32(o, true), h = v.getUint32(o + 4, true), n = v.getUint16(o + 8, true); o += 16;
+      for (let i = 0; i < n && o + 24 <= end; i++, o += 24) if (k && w && h) {
+        const fw = v.getUint32(o + 20, true) / w * 640, fh = v.getUint32(o + 16, true) / h * 480;
+        out.push({ state: v.getUint16(o + 2, true) === 2 ? 1 : 32, x: v.getUint32(o + 8, true) / w * 640 - fw / 2, y: v.getUint32(o + 12, true) / h * 480 - fh / 2, w: fw, h: fh });
+      }
+    }
+    return out;
+  }
+
+  async write(prop, value) {
+    if (prop === PROP.ColorTemp) return await this.put(SO.Set, SO.Kelvin, value) === OK && await this.until(() => this.now(SO.Kelvin) === value, 1200);
+    if (prop === PROP.Wb) {
+      const x = this.desc.get(SO.Wb), raw = (x?.list || []).find(r => SONY_WB[r] === value); if (raw === undefined) return false;
+      return await this.put(SO.Set, SO.Wb, raw) === OK && await this.until(() => SONY_WB[this.now(SO.Wb)] === value, 1500);
+    }
+    const code = { [PROP.Shutter]: SO.Shutter, [PROP.Aperture]: SO.F, [PROP.Iso]: SO.Iso }[prop], raw = this.raw[prop]?.get(value) ?? (prop === PROP.Iso && !value ? 0xFFFFFF : undefined);
+    if (raw === undefined) return false;
+    if (this.v3) return await this.put(SO.Set, code, raw) === OK && (await this.until(() => this.now(code) === raw || this.props.get(prop) === value, 1500));
+    /* Gehäuse vor etwa 2020 kennen nur „ein paar Stufen weiter“: erst springen, dann einzeln nachstellen */
+    const all = this.desc.get(code)?.list || { [SO.Shutter]: SONY_TIMES, [SO.F]: SONY_F }[code] || [];
+    const pos = r => { let i = all.indexOf(r); if (i < 0 && code === SO.Shutter) i = all.findIndex(x => sonySec(x) <= sonySec(r) * 1.02); else if (i < 0) i = all.findIndex(x => x >= r); return i; };
+    const goal = pos(raw);
+    for (let i = 0, dir = 0; i < 60; i++) {
+      if (this.props.get(prop) === value) return true;
+      const was = this.now(code), diff = goal - pos(was); if (!diff || dir && Math.sign(diff) !== dir) return i > 0;   // Ziel liegt zwischen zwei Stufen
+      if (i) dir = Math.sign(diff);
+      if (await this.put(SO.Control, code, i ? Math.sign(diff) : Math.max(-100, Math.min(100, diff)), 1) !== OK) return false;
+      if (!await this.until(() => this.now(code) !== was, 1500)) return i > 0;
+    }
+    return true;
+  }
+
+  /* Scharf laut Kamera: 2 oder 3 nach dem Andrücken, 5/6 bei Nachführ-AF */
+  async half() { const rc = await this.press(SO.Half, true); if (rc !== OK) log('Andrücken', hex(rc)); await sleep(250); return this.until(() => [2, 5, 6].includes(this.now(SO.Focus)), 1200); }
+  async focus() {
+    let ok = false; try { ok = await this.half(); } finally { await this.press(SO.Half, false); }
+    if (!ok) throw new UserError('Nicht scharfgestellt. Steht das Objektiv auf AF?');
+  }
+  async focusAt(x, y) {
+    const at = Math.round(Math.max(0, Math.min(639, x))) * 65536 + Math.round(Math.max(0, Math.min(479, y)));
+    if (this.now(SO.TouchOk) === 1 && await this.put(SO.Control, SO.Touch, at, 6) === OK) return;
+    /* Der Punkt lässt sich nur verschieben, wenn das Fokusfeld ein Spot ist */
+    const a = this.desc.get(SO.Area);
+    if (a && a.free && [1, 3].includes(a.now) && a.list?.includes(0x102)) { this.areaBefore ??= a.now; await this.put(SO.Set, SO.Area, 0x102); await this.until(() => this.now(SO.Area) === 0x102, 1000); }
+    const rc = await this.put(SO.Control, SO.AfPoint, at, 6);
+    if (rc !== OK) { log('Fokuspunkt', hex(rc), 'Feld', this.now(SO.Area)); throw new UserError('Fokuspunkt nicht angenommen. Stell an der Kamera das Fokusfeld auf Spot und das Objektiv auf AF.'); }
+    await this.focus();
+  }
+
+  async trigger() {
+    let rc; try { await this.half(); rc = await this.press(SO.Full, true); await sleep(200); } finally { await this.press(SO.Full, false); await sleep(80); await this.press(SO.Half, false); }
+    if (rc !== OK) throw new UserError('Die Kamera hat nicht ausgelöst.');
+  }
+  /* Bilder, die die Kamera für den Computer bereithält */
+  async grab(ms) {
+    if (!await this.until(() => this.now(SO.Ready) >= 0x8000, ms)) return null;
+    const i = await this.ptp.cmd(SO.ObjectInfo, [SO.Shot]), info = i.data?.length > 52 ? parseObjectInfo(i.data) : { name: '' };
+    for (let n = 0; n < 15; n++) { const { rc, data } = await this.ptp.cmd(OP.GetObject, [SO.Shot]); if (rc === OK && data) { log('Foto', info.name, data.length); return { name: info.name || 'Sony.jpg', data }; } await sleep(200); }
+    return null;
+  }
+  /* Alle Dateien einer Aufnahme, bei RAW+JPEG sind es zwei */
+  async all(ms) {
+    const out = [];
+    for (let g = await this.grab(ms); g; g = await this.grab(1500)) { const jpg = g.data[0] === 0xFF && g.data[1] === 0xD8; out.push({ jpg, name: g.name, blob: new Blob([g.data], { type: jpg ? 'image/jpeg' : 'application/octet-stream' }) }); }
+    return out;
+  }
+  async shoot() {
+    await this.trigger();
+    if (this.now(SO.Dest) !== 0x10) return await this.all(6000);      // ältere Gehäuse schicken das Foto immer herüber
+  }
+  async takePhoto() {
+    this.pause = true;
+    try {
+      await this.dest(0x11); const old = await this.all(0); for (const x of old) offer(x.blob, x.name);      // Reste von vorher
+      await this.trigger(); const got = await this.all(12000), f = got.find(x => x.jpg);
+      if (this.now(SO.Dest) !== 0x11) for (const x of got) if (x !== f) offer(x.blob, x.name);      // liegt sonst vielleicht nirgends
+      if (got.length && !f) throw new UserError('Die Kamera schickt kein JPEG. Stell die Bildqualität auf JPEG oder RAW+JPEG.');
+      if (!f) throw new UserError('Kein Foto von der Kamera erhalten. Hat sie ausgelöst? Stell das Speicherziel an der Kamera auf „PC+Kamera“.');
+      return f;
+    } finally { await this.dest(0x10).catch(() => {}); this.pause = false; }
+  }
+
+  async record(on) {
+    await this.press(SO.Rec, true); await sleep(150); const rc = await this.press(SO.Rec, false);
+    const told = [0, 1].includes(this.now(SO.Movie)), ok = told ? await this.until(() => this.rec === on, 2500) : rc === OK;
+    log('Aufnahme', on, hex(rc), this.now(SO.Movie)); if (!told && ok) this.rec = on; this.onstate?.();
+    if (!ok) throw new UserError(on ? 'Aufnahme nicht gestartet. Stell die Kamera auf Film und prüfe die Speicherkarte.' : 'Aufnahme nicht gestoppt. Stoppe sie an der Kamera.');
+  }
+
+  async close() {
+    try {
+      if (this.rec) await timeout(this.record(false), 4000).catch(() => {});
+      await timeout((async () => {
+        if (this.areaBefore !== undefined) await this.put(SO.Set, SO.Area, this.areaBefore);
+        if (this.destBefore !== undefined && this.now(SO.Dest) !== this.destBefore) await this.put(SO.Set, SO.Dest, this.destBefore);
+        await this.put(SO.Set, SO.Priority, 0, 1); await this.ptp.cmd(OP.CloseSession);
+      })(), 3000);
+    } catch (e) { log('Beenden:', e.message); }
+    try { await this.ptp.dev.close(); } catch {}
+  }
+}
+
+/* ---------- Panasonic Lumix (USB-Modus „PC(Tether)“) ---------- */
+const LU = {
+  Open: 0x9102, Close: 0x9103, Desc: 0x9108, Set: 0x9403, Shoot: 0x9404, Af: 0x9405, GetTarget: 0x940A, SetTarget: 0x940B, Rec: 0x940C, Live: 0x9412, Status: 0x9414, SetLive: 0x9415, Ctrl: 0x9416, Image: 0x9706,
+  Handles: 0x1007, ObjectInfo: 0x1008, Iso: 0x02000020, Shutter: 0x02000030, F: 0x02000040, Wb: 0x02000050, Kelvin: 0x02000052, Mode: 0x02000080
+};
+const LUMIX_WB = { 2: 0, 0x8014: 0, 0x8015: 0, 4: 1, 0x800F: 8, 0x8008: 2, 6: 3, 5: 4, 7: 5, 0x8010: 9, 0x8011: 9, 0x8012: 9, 0x8013: 9, 0x8009: 6, 0x800B: 6, 0x800C: 6, 0x800D: 6, 0x800E: 6 };
+const lumixSec = r => r >= 0x80000000 ? (r - 0x80000000) / 1000 : 1000 / r;
+const LUMIX_TEXT = {
+  [PROP.Shutter]: r => r === 0xFFFFFFFF ? 'Bulb' : r === 0 || r >= 0x0FFFFFF0 && r <= 0x0FFFFFFF ? 'Auto' : r >= 0xFFFFFFF0 ? null : secText(lumixSec(r)),
+  [PROP.Aperture]: r => r === 0 || r >= 0xFFF0 ? 'Auto' : fText(r / 10),
+  [PROP.Iso]: r => r >= 0xFFFFFFFE ? 'Auto' : r >= 0xFFFFFFF0 || r === 0 ? null : String(r % 0x10000000)
+};
+/* Verschachtelte Beschreibung: Kopf 28 Byte, darin Untereinträge oder ein Wert mit Auswahlliste */
+function parseLumix(b) {
+  const v = new DataView(b.buffer, b.byteOffset, b.byteLength), u = o => v.getUint32(o, true), out = new Map();
+  const walk = (o, end, depth) => {
+    if (depth > 6 || o + 28 > end) return end;
+    const code = u(o), start = o + 8 + u(o + 4), stop = Math.min(end, start + u(o + 24)); if (start <= o || start > end) return end;
+    if (start + 8 <= stop && [2, 6].includes(u(start) >>> 24)) { for (let p = start; p < stop;) p = walk(p, stop, depth + 1); return stop; }
+    if (start + 32 > stop) return stop;
+    const size = { 2: 1, 4: 2, 6: 4 }[u(start + 24)] || 0, form = u(start + 28), at = start + 32; if (!size || at + size > stop) return stop;
+    const val = p => size === 1 ? v.getUint8(p) : size === 2 ? v.getUint16(p, true) : u(p), list = [];
+    if (form === 2 && at + size + 4 <= stop) for (let i = 0, n = u(at + size), p = at + size + 4; i < n && p + size <= stop; i++, p += size) list.push(val(p));
+    else if (form === 1 && at + 4 * size <= stop) { const [a, z, s] = [1, 2, 3].map(i => val(at + i * size)); if (s && (z - a) / s < 512) for (let x = a; x <= z; x += s) list.push(x); }
+    out.set(code, { size, now: val(at), list }); return stop;
+  };
+  for (let p = 0; p + 28 <= b.length;) p = walk(p, b.length, 0);
+  return out;
+}
+/* Einfache Blöcke: Kennung, Länge, Inhalt */
+function lumixBlocks(b) {
+  const v = new DataView(b.buffer, b.byteOffset, b.byteLength), out = new Map();
+  for (let o = 0; o + 8 <= b.length;) { const n = v.getUint32(o + 4, true); if (n > b.length - o - 8) break; out.set(v.getUint32(o, true), new DataView(b.buffer, b.byteOffset + o + 8, n)); o += 8 + n; }
+  return out;
+}
+
+class Lumix extends OtherCam {
+  space = { w: 1000, h: 1000 };
+  size = new Map(); turn = 0; news = [];
+
+  async connect() {
+    const p = this.ptp; this.info = await hello(p); if (!/lumix|panasonic/i.test(this.info.model)) this.info.model = 'Lumix ' + this.info.model;
+    const open = await p.cmd(LU.Open, [0x00010001]); log('Lumix-Sitzung', hex(open.rc));
+    p.listen((code, n) => { if (code === 0xC108 || code === 0xC109) this.news.push(n); });
+    await this.quality().catch(e => log('Bildgröße:', e.message));
+    let rc; for (let i = 0; i < 20; i++) { ({ rc } = await p.cmd(LU.Live, [0x0D000010])); if (rc !== BUSY) break; await sleep(100); }
+    if (rc !== OK) throw new UserError('Die Kamera gibt über USB gerade kein Live-Bild frei.\nStell im Kameramenü den USB-Modus auf ' + BRANDS[0x04DA].usb + ' und stecke das Kabel neu ein.');
+    /* Fotos auf die Karte, nicht in den Zwischenspeicher für den Computer */
+    const t = await p.cmd(LU.GetTarget, [0x08000090]), at = t.data?.length >= 10 ? t.data[8] : 0; log('Lumix-Ziel', at);
+    if (at === 1) { this.targetBefore = at; await this.send(LU.SetTarget, 0x08000091, [0], 2, 0); }
+    for (let i = 0; i < 7; i++) await this.events();
+  }
+  /* Größtes Live-Bild wählen, das die Kamera selbst anbietet */
+  async quality() {
+    const { rc, data } = await this.ptp.cmd(LU.Status, [0x0D800012]); if (rc !== OK || !data || data.length < 20) return;
+    const v = new DataView(data.buffer, data.byteOffset, data.byteLength), n = v.getUint16(8, true), all = [];
+    for (let i = 0, o = 12; i < n && o + 8 <= data.length; i++, o += 8) all.push([0, 2, 4, 6].map(k => v.getUint16(o + k, true)));
+    log('Lumix-Größen:', all.map(a => `${a[1]}x${a[0]}/${a[3]}`).join(' ')); if (!all.length) return;
+    const best = all.reduce((a, b) => b[0] * b[1] > a[0] * a[1] ? b : a);
+    log('gewählt', `${best[1]}x${best[0]}`, hex(await this.send(LU.SetLive, 0x0D800011, best, 2)));
+  }
+  async send(op, code, values, size, param = code) {
+    const d = new DataView(new ArrayBuffer(8 + values.length * size)); d.setUint32(0, code, true); d.setUint32(4, values.length * size, true);
+    values.forEach((x, i) => size === 1 ? d.setUint8(8 + i, x) : size === 2 ? d.setUint16(8 + i * 2, x, true) : d.setUint32(8 + i * 4, x, true));
+    let rc; for (let i = 0; i < 8; i++) { ({ rc } = await this.ptp.cmd(op, [param], new Uint8Array(d.buffer))); if (rc !== BUSY) break; await sleep(80); } return rc;
+  }
+
+  /* Pro Aufruf nur eine Abfrage, damit das Live-Bild flüssig bleibt */
+  async events() {
+    const what = [LU.Iso, LU.Shutter, LU.F, LU.Wb, 'status', 'akku', LU.Mode][this.turn++ % 7];
+    typeof what === 'number' ? await this.read(what) : await this.status(what); this.done();
+  }
+  async read(group) {
+    const { rc, data } = await this.ptp.cmd(LU.Desc, [group]); if (rc !== OK || !data) return;
+    const all = parseLumix(data); for (const [c, x] of all) this.size.set(c, x.size);
+    if (!(this.told ??= new Set()).has(group)) { this.told.add(group); log('Lumix', hex(group), [...all].map(([c, x]) => hex(c) + '=' + x.now + '(' + x.list.length + ')').join(' ')); }
+    const x = all.get(group + 1) || all.get(group);
+    if (group === LU.Wb) {
+      if (x) this.store(PROP.Wb, LUMIX_WB[x.now] ?? 6, [...new Set(x.list.map(r => LUMIX_WB[r]).filter(r => r !== undefined))]); this.wbList = x?.list || [];
+      const k = all.get(LU.Kelvin); if (k?.now > 1000) this.store(PROP.ColorTemp, k.now);
+    } else if (group === LU.Mode) { const m = all.get(0x02000082); m?.now === 5 || m?.now === 12 ? this.props.set(PROP.FixedMovie, 1) : this.props.delete(PROP.FixedMovie); }
+    else if (x) { const prop = { [LU.Iso]: PROP.Iso, [LU.Shutter]: PROP.Shutter, [LU.F]: PROP.Aperture }[group]; this.show(prop, LUMIX_TEXT[prop], x.now, x.list, group === LU.Shutter ? r => -lumixSec(r) : r => r >= 0xFFFFFFF0 ? 0 : r); }
+  }
+  async status(what) {
+    const { rc, data } = await this.ptp.cmd(LU.Status, [what === 'akku' ? 0x16000010 : 0x12000010]); if (rc !== OK || !data) return;
+    const b = lumixBlocks(data), n = k => b.get(k)?.byteLength >= 2 ? b.get(k).getUint16(0, true) : undefined;
+    if (what === 'akku') { const x = n(0x16000011); this.battery = x <= 100 ? `Akku ${x} %` : ''; }
+    else { const x = n(0x12000013); if (x !== undefined && Date.now() - (this.recAt || 0) > 1500) this.rec = [1, 2, 9].includes(x); }
+  }
+
+  async frame() {
+    const { rc, data } = await this.ptp.cmd(LU.Image);
+    if (rc !== OK) { if ([BUSY, 0x200F, 0x2002].includes(rc)) return null; throw new Error('Live-Bild: ' + hex(rc)); }
+    if (!data || data.length < 200) return null;
+    const v = new DataView(data.buffer, data.byteOffset, data.byteLength); let at = 0;
+    for (let o = 0; o + 12 <= data.length && v.getUint32(o, true) >>> 24 === 0x17;) {
+      const id = v.getUint32(o, true), n = v.getUint32(o + 4, true); if (n > data.length - o - 8) break;
+      if (id === 0x17000001 && n >= 8) at = v.getUint32(o + 12, true);
+      /* Wasserwaage der Kamera in Zehntelgrad: Drehung, Neigung */
+      if (id === 0x17000005 && n >= 8) { const r = v.getInt16(o + 12, true) / 10, p = v.getInt16(o + 14, true) / 10; if (Math.abs(r) <= 180 && Math.abs(p) <= 180) this.level = { roll: r, pitch: p }; }
+      o += 8 + n; if (at && o >= at) break;
+    }
+    if (!(data[at] === 0xFF && data[at + 1] === 0xD8)) { for (at = 0; at < data.length - 2 && !(data[at] === 0xFF && data[at + 1] === 0xD8 && data[at + 2] === 0xFF); at++); if (at > data.length - 100) return null; }
+    if (!this.seen) { this.seen = true; log('Live-Daten', data.length, 'JPEG ab', at, 'Waage', JSON.stringify(this.level)); }
+    return data.subarray(at);
+  }
+
+  async write(prop, value) {
+    if (prop === PROP.ColorTemp) { const rc = await this.send(LU.Set, LU.Kelvin, [value], 2); if (rc === OK) this.store(PROP.ColorTemp, value); await sleep(150); await this.read(LU.Wb); this.done(); return rc === OK; }
+    let group, raw;
+    if (prop === PROP.Wb) { group = LU.Wb; raw = (this.wbList || []).find(r => LUMIX_WB[r] === value); }
+    else { group = { [PROP.Shutter]: LU.Shutter, [PROP.Aperture]: LU.F, [PROP.Iso]: LU.Iso }[prop]; raw = this.raw[prop]?.get(value) ?? (prop === PROP.Iso && !value ? 0xFFFFFFFF : undefined); }
+    if (raw === undefined) return false;
+    const rc = await this.send(LU.Set, group + 1, [raw], this.size.get(group + 1) || (group === LU.Iso || group === LU.Shutter ? 4 : 2));
+    if (rc !== OK) return false;
+    for (let i = 0; i < 6; i++) { await sleep(100); await this.read(group); if (this.props.get(prop) === value) break; }
+    this.done(); return true;
+  }
+
+  async focus() {
+    let rc; for (let i = 0; i < 8; i++) { ({ rc } = await this.ptp.cmd(LU.Af, [0x03000024])); if (rc !== BUSY) break; await sleep(100); }
+    if (rc !== OK) throw new UserError('Autofokus nicht möglich. Steht das Objektiv auf AF?');
+    await sleep(700);
+  }
+  async focusAt(x, y) {
+    const lim = n => Math.round(Math.max(0, Math.min(1000, n))), rc = await this.send(LU.Ctrl, 0x03000026, [lim(x), lim(y), 0], 2);
+    if (rc !== OK) { log('Fokuspunkt', hex(rc)); await this.focus(); throw new UserError('Deine Lumix lässt den Fokuspunkt nicht vom Handy verschieben. Scharfgestellt wurde auf das Feld, das an der Kamera gewählt ist.'); }
+    await this.focus();
+  }
+
+  async shoot() {
+    let rc; for (let i = 0; i < 10; i++) { ({ rc } = await this.ptp.cmd(LU.Shoot, [0x03000011])); if (rc !== BUSY) break; await sleep(100); }
+    if (rc !== OK) throw new UserError('Nicht ausgelöst. Fokus nicht gefunden oder keine Speicherkarte?');
+  }
+  async handles() { const { rc, data } = await this.ptp.cmd(LU.Handles, [0xFFFFFFFF, 0, 0]); if (rc !== OK || !data) return []; const v = new DataView(data.buffer, data.byteOffset, data.byteLength), a = []; for (let o = 4; o + 4 <= data.length; o += 4) a.push(v.getUint32(o, true)); return a; }
+  async takePhoto() {
+    this.pause = true;
+    try {
+      const old = new Set(await this.handles()), tried = new Set(); this.news = []; await this.shoot();
+      for (let end = Date.now() + 12000; Date.now() < end;) {
+        await sleep(250);
+        const fresh = [...this.news, ...(await this.handles()).filter(h => !old.has(h))].filter(h => h && !tried.has(h));
+        for (const handle of fresh) {
+          const { rc, data } = await this.ptp.cmd(LU.ObjectInfo, [handle]); if (rc !== OK || !data) continue;
+          tried.add(handle); const f = { handle, ...parseObjectInfo(data) }; log('Neue Datei', f.name, hex(f.format), f.size); end = Math.min(end, Date.now() + 4000);
+          if (f.format === 0x3801 || /\.jpe?g$/i.test(f.name)) return { name: f.name, blob: await this.download(f) };
+        }
+      }
+      throw new UserError(tried.size ? 'Die Kamera speichert kein JPEG. Stell die Bildqualität auf JPEG oder RAW+JPEG.' : 'Kein Foto von der Kamera erhalten. Steckt eine Speicherkarte?');
+    } finally { this.pause = false; }
+  }
+
+  async record(on) {
+    let rc; for (let i = 0; i < 10; i++) { ({ rc } = await this.ptp.cmd(LU.Rec, [on ? 0x07000011 : 0x07000012])); if (rc !== BUSY) break; await sleep(120); }
+    log('Aufnahme', on, hex(rc)); if (rc === OK) { this.rec = on; this.recAt = Date.now(); } this.onstate?.();
+    if (rc !== OK) throw new UserError(on ? 'Aufnahme nicht gestartet. Stell die Kamera auf Film und prüfe die Speicherkarte.' : 'Aufnahme nicht gestoppt. Stoppe sie an der Kamera.');
+  }
+
+  async close() {
+    try {
+      if (this.rec) await timeout(this.record(false), 4000).catch(() => {});
+      await timeout((async () => {
+        await this.ptp.cmd(LU.Live, [0x0D000011]); if (this.targetBefore) await this.send(LU.SetTarget, 0x08000091, [this.targetBefore], 2, 0);
+        await this.ptp.cmd(LU.Close, [0x00010001]); await this.ptp.cmd(OP.CloseSession);
+      })(), 3000);
+    } catch (e) { log('Beenden:', e.message); }
+    try { await this.ptp.dev.close(); } catch {}
+  }
+}
+
+/* ---------- Fujifilm X und GFX (USB-Modus „USB Tether-Aufnahme Auto“) ---------- */
+const FU = {
+  Desc: 0x1014, Get: 0x1015, Set: 0x1016, Fire: 0x100E, LiveOn: 0x101C, LiveOff: 0x1018, Handles: 0x1007, ObjectInfo: 0x1008, Delete: 0x100B,
+  Frame: 0x80000001, Buffer: 0x10000001,      // Buffer = Zwischenspeicher der Kamera, nicht die Speicherkarte
+  /* je Wert: Code im Fotomodus, Code im Filmmodus */
+  f: [0x5007, 0xD240], time: [0x500D, 0xD241], iso: [0x500F, 0xD242], wb: [0x5005, 0xD26C], kelvin: [0xD017, 0xD26F],
+  Size: 0xD174, Pc: 0xD207, Do: 0xD208, Af: 0xD209, Card: 0xD20C, Points: 0xD025, Spot: 0xD347, SpotNow: 0xD395, SpotX: 0xD22A, SpotY: 0xD22B, Battery: 0xD36B, Do2: 0xD039
+};
+const FUJI_WB = { 2: 0, 0x8020: 23, 0x8021: 0, 4: 1, 0x8006: 8, 6: 3, 0x8002: 4, 0x8001: 4, 0x8003: 4, 0x8004: 4, 0x8005: 4, 0x8007: 9, 0x8008: 6, 0x8009: 6, 0x800A: 6, 0x800B: 6, 0x800C: 6 };
+/* Fotomodus: Mikrosekunden in genauen Dritteln (1953 = 1/512), Filmmodus: Text „1,50.0“ */
+const NENNZEIT = [64, 50, 40, 30, 25, 20, 15, 13, 10, 8, 6, 5, 4, 3.2, 2.5, 2, 1.6, 1.3, 1, .8, .6, .5, .4, 1 / 3, ...[4, 5, 6, 8, 10, 13, 15, 20, 25, 30, 40, 50, 60, 80, 100, 125, 160, 200, 250, 320, 400, 500, 640, 800, 1000, 1250, 1600, 2000, 2500, 3200, 4000, 5000, 6400, 8000, 10000, 13000, 16000, 20000, 25000, 32000].map(n => 1 / n)];
+const fujiSec = r => {
+  if (typeof r === 'string') { const m = /^(\d+),([\d.]+)$/.exec(r); return m && +m[2] ? m[1] / m[2] : 0; }
+  const s = r / 1e6; if (r > 64000000 && r < 64000400) return 60 * 2 ** ((r - 64000000) / 30);
+  const n = NENNZEIT.reduce((a, b) => Math.abs(Math.log(b / s)) < Math.abs(Math.log(a / s)) ? b : a); return Math.abs(Math.log(n / s)) < .1 ? n : s;
+};
+const FUJI_TEXT = {
+  [PROP.Shutter]: r => typeof r === 'string' ? fujiSec(r) ? secText(fujiSec(r)) : 'Auto' : r === 0xFFFFFFFF ? 'Bulb' : r === 0 || r === 0xFFFF ? 'Auto' : secText(fujiSec(r)),
+  [PROP.Aperture]: r => r === 0 || r >= 0xFFF0 ? 'Auto' : fText(r / 100),
+  [PROP.Iso]: r => r < 0 || r >= 0xFFFFFF00 ? 'Auto' : r % 0x1000000 ? String(r % 0x1000000) : null
+};
+
+class Fuji extends OtherCam {
+  space = { w: 1000, h: 1000 };
+  film = 0; turn = 0; meta = {};
+  locked = 'Stell an der Kamera das Zeitenrad auf T, den Blendenring auf A und das ISO-Rad auf C.';
+
+  async connect() {
+    const p = this.ptp; this.info = await hello(p); if (!/fuji/i.test(this.info.model)) this.info.model = 'Fujifilm ' + this.info.model;
+    if (!this.has(FU.LiveOn)) throw new UserError('Die Kamera gibt über USB gerade kein Live-Bild frei.\nStell im Kameramenü unter Netzwerk/USB-Einstellung den USB-Modus auf ' + BRANDS[0x04CB].usb + ' und stecke das Kabel neu ein.');
+    p.listen();
+    const size = await this.desc(FU.Size); log('Fuji-Bildgröße', size?.now, size?.list);
+    if (size?.free && size.now !== 1 && size.list?.includes(1) && await this.put(FU.Size, 1, size.type) === OK) this.sizeBefore = size.now;
+    let rc = await this.liveOn();
+    if (rc !== OK) { log('ohne Vorrang kein Bild', hex(rc)); this.needLead = true; await this.lead(true); rc = await this.liveOn(); }
+    if (rc !== OK) throw new UserError('Die Kamera startet das Live-Bild nicht (' + hex(rc) + ').\nVerlasse an der Kamera Menü und Wiedergabe, tippe den Auslöser kurz an und verbinde noch einmal.');
+    log('Fuji-Karte', await this.get(FU.Card), 'Vorrang', await this.get(FU.Pc));
+    for (let i = 0; i < 5; i++) await this.events();
+  }
+  async liveOn() { let r; for (let i = 0; i < 10; i++) { r = await this.ptp.cmd(FU.LiveOn, [0, 0]); if (r.rc !== BUSY) break; await sleep(150); } if (r.rc === OK) this.openTid = r.tid; return r.rc; }
+  async liveOff() { if (this.openTid === undefined) return; await this.ptp.cmd(FU.LiveOff, [this.openTid]); this.openTid = undefined; }
+  /* Vorrang fürs Handy sperrt die Tasten der Kamera, deshalb nur so lange wie nötig */
+  async lead(on) {
+    if (on === !!this.leading) return OK; const now = await this.get(FU.Pc); let rc = OK;
+    if (now !== undefined && now !== (on ? 2 : 1)) rc = await this.put(FU.Pc, on ? 2 : 1);
+    log('Fuji-Vorrang', on, hex(rc)); if (rc === OK || !on) this.leading = on; return rc;
+  }
+
+  async desc(code) {
+    const { rc, data } = await this.ptp.cmd(FU.Desc, [code]); if (rc !== OK || !data || data.length < 6) return null;
+    try {
+      const x = new Reader(data, 2), type = x.one(4), free = x.one(2) === 1; x.val(type); const now = x.val(type), form = x.o < x.end ? x.one(2) : 0;
+      const list = form === 2 ? x.list(type) : null, range = form === 1 ? [x.one(type), x.one(type), x.one(type)] : null;
+      return { type, free, now, list, range };
+    } catch (e) { log('Fuji-Wert', hex(code), e.message); return null; }
+  }
+  async get(code, type = 4) { const { rc, data } = await this.ptp.cmd(FU.Get, [code]); if (rc !== OK || !data?.length) return undefined; try { return new Reader(data).one(type); } catch { return undefined; } }
+  async put(code, value, type = 4) {
+    let b;
+    if (type === 0xFFFF) { b = new Uint8Array(1 + (value.length + 1) * 2); b[0] = value.length + 1; for (let i = 0; i < value.length; i++) b[1 + i * 2] = value.charCodeAt(i); }
+    else { const d = new DataView(new ArrayBuffer(4)); d.setUint32(0, value >>> 0, true); b = new Uint8Array(d.buffer, 0, [0, 1, 1, 2, 2, 4, 4][type] || 2); }
+    let rc; for (let i = 0; i < 8; i++) { ({ rc } = await this.ptp.cmd(FU.Set, [code], b)); if (rc !== BUSY) break; await sleep(80); } return rc;
+  }
+
+  /* Pro Aufruf ein Wert. Foto- und Filmmodus haben eigene Codes; der gerade gültige antwortet */
+  async events() {
+    const k = ['time', 'f', 'iso', 'wb', 'akku'][this.turn++ % 5];
+    if (k === 'akku') { const t = await this.get(FU.Battery, 0xFFFF), n = parseInt(t, 10); this.battery = n > 0 && n <= 100 ? `Akku ${n} %` : ''; }
+    else await this.read(k);
+    this.done();
+  }
+  async read(k) {
+    let d = await this.desc(FU[k][this.film]);
+    if (!d) { d = await this.desc(FU[k][1 - this.film]); if (d && k === 'time') { this.film = 1 - this.film; log('Fuji-Modus', this.film ? 'Film' : 'Foto'); } else if (d) return; }
+    if (k === 'time') this.props.set(PROP.FixedMovie, d ? this.film : undefined);
+    if (!d) return; if (!this.meta[k]) log('Fuji', k, hex(FU[k][this.film]), d.now, d.free, d.list?.length); this.meta[k] = d;
+    const list = d.free ? d.list || [] : [];
+    if (k === 'wb') {
+      this.store(PROP.Wb, FUJI_WB[d.now] ?? 6, [...new Set(list.map(x => FUJI_WB[x]).filter(x => x !== undefined))]);
+      if (FUJI_WB[d.now] === 9 || !this.meta.kelvin) { const c = await this.desc(FU.kelvin[this.film]); if (c) { this.meta.kelvin = c; if (c.now > 1000) this.store(PROP.ColorTemp, c.now); } }
+    } else { const prop = { time: PROP.Shutter, f: PROP.Aperture, iso: PROP.Iso }[k]; this.show(prop, FUJI_TEXT[prop], d.now, list, k === 'time' ? r => r === 0xFFFFFFFF ? -1e6 : -fujiSec(r) : r => r < 0 ? 0 : r); }
+  }
+  async write(prop, value) {
+    if (prop === PROP.ColorTemp) {
+      const c = this.meta.kelvin; if (!c) return false; const v = c.list?.length ? c.list.reduce((a, b) => Math.abs(b - value) < Math.abs(a - value) ? b : a) : value;
+      const rc = await this.put(FU.kelvin[this.film], v, c.type); if (rc === OK) this.store(PROP.ColorTemp, v); this.done(); return rc === OK;
+    }
+    const k = { [PROP.Shutter]: 'time', [PROP.Aperture]: 'f', [PROP.Iso]: 'iso', [PROP.Wb]: 'wb' }[prop], d = this.meta[k]; if (!d) return false;
+    const raw = prop === PROP.Wb ? d.list?.find(r => FUJI_WB[r] === value) : this.raw[prop]?.get(value); if (raw === undefined) return false;
+    if (await this.put(FU[k][this.film], raw, d.type) !== OK) return false;
+    /* Steht das passende Rad auf einem festen Wert, sagt die Kamera Ja und ändert trotzdem nichts */
+    for (let i = 0; i < 6; i++) { await sleep(100); await this.read(k); if (this.props.get(prop) === value) { this.done(); return true; } }
+    this.done(); return false;
+  }
+
+  /* Jedes Live-Bild ist eine Datei, die abgeholt und wieder freigegeben wird, sonst kommt kein nächstes */
+  async frame() {
+    if (this.openTid === undefined) return null;
+    const i = await this.ptp.cmd(FU.ObjectInfo, [FU.Frame]); if (i.rc !== OK) { if (i.rc === 0x2003) throw new Error('Sitzung beendet'); return null; }
+    const { rc, data } = await this.ptp.cmd(OP.GetObject, [FU.Frame]); if (rc !== OK || !data || data.length < 100) return null;
+    await this.ptp.cmd(FU.Delete, [FU.Frame, 0]);
+    let a = 0; while (a < data.length - 2 && !(data[a] === 0xFF && data[a + 1] === 0xD8 && data[a + 2] === 0xFF)) a++;
+    if (!this.seen) { this.seen = true; log('Live-Daten', data.length, 'JPEG ab', a); }
+    return a < data.length - 100 ? data.subarray(a) : null;
+  }
+
+  /* Eine „Taste“ drücken: erst vormerken, dann ausführen */
+  async act(code, type = 4, prop = FU.Do) {
+    const rc = await this.put(prop, code, type); if (rc !== OK) return rc;
+    let r; for (let i = 0; i < 40; i++) { ({ rc: r } = await this.ptp.cmd(FU.Fire, [0, 0])); if (r !== BUSY) break; await sleep(100); } return r;
+  }
+  async idle(ms) { let s; for (const end = Date.now() + ms; Date.now() < end;) { s = await this.get(FU.Af); if (s !== 1) break; await sleep(60); } return s; }
+
+  async focus() {
+    const mf = await this.get(0x500A) === 1, old = /X-Pro2/.test(this.info.model), [on, off] = mf ? [0xA000, 6] : old ? [0x9100, 1] : [0x9300, 5];
+    const rc = await this.act(on); if (rc !== OK) { log('Fuji-AF', hex(rc)); throw new UserError('Autofokus nicht möglich. Verlasse an der Kamera das Menü und stell den Fokusschalter auf S oder C.'); }
+    const s = await this.idle(3000); await this.act(off);
+    if (s === 3) throw new UserError('Nicht scharfgestellt. Such eine Stelle mit mehr Kontrast.');
+  }
+  async focusAt(x, y) {
+    const u = Math.max(-1, Math.min(1, x / 500 - 1)), v = Math.max(-1, Math.min(1, y / 500 - 1)); let rc = -1;
+    if (this.film) {
+      const a = await this.desc(FU.SpotX), b = await this.desc(FU.SpotY);
+      if (a?.range && b?.range) { rc = await this.put(FU.SpotX, Math.round(u * a.range[1]), a.type); if (rc === OK) rc = await this.put(FU.SpotY, Math.round(v * b.range[1]), b.type); }
+    } else {
+      let code = FU.SpotNow, now = await this.get(code, 0xFFFF); if (!/^-?\d+,-?\d+,/.test(now)) now = await this.get(code = FU.Spot, 0xFFFF);
+      if (/^-?\d+,-?\d+,/.test(now)) {
+        const [mx, my] = { 1: [6, 3], 2: [12, 6], 3: [6, 4], 4: [12, 8] }[await this.get(FU.Points)] || [6, 4];
+        const t = [Math.round(u * mx), Math.round(v * my), ...now.split(',').slice(2)].join(); rc = await this.put(code, t, 0xFFFF); log('Fuji-Fokuspunkt', now, '->', t, hex(rc));
+      }
+    }
+    if (rc !== OK) { await this.focus(); throw new UserError('Der Fokuspunkt lässt sich gerade nicht verschieben. Scharfgestellt wurde auf das Feld, das an der Kamera gewählt ist.'); }
+    await this.focus();
+  }
+
+  async handles() { const { rc, data } = await this.ptp.cmd(FU.Handles, [FU.Buffer, 0, 0]); if (rc !== OK || !data || data.length < 4) return []; const x = new Reader(data, 4), a = []; while (x.o + 4 <= x.end) a.push(x.one(6)); return a; }
+  /* Holt fertige Fotos aus dem Zwischenspeicher der Kamera. Erst wenn eins ganz da ist, wird der Platz freigegeben; die Karte bleibt unberührt */
+  async fetch(ms) {
+    const out = []; let end = Date.now() + ms;
+    do {
+      for (const h of await this.handles()) {
+        const i = await this.ptp.cmd(FU.ObjectInfo, [h]), r = await this.ptp.cmd(OP.GetObject, [h]); if (r.rc !== OK || !r.data?.length) continue;
+        const f = i.data?.length > 52 ? parseObjectInfo(i.data) : { name: '' }, jpg = r.data[0] === 0xFF && r.data[1] === 0xD8; if (f.size && r.data.length < f.size) continue;
+        out.push({ jpg, name: f.name || `Fujifilm_${h}.${jpg ? 'jpg' : 'raf'}`, blob: new Blob([r.data], { type: jpg ? 'image/jpeg' : 'application/octet-stream' }) }); log('Foto', f.name, r.data.length);
+        await this.ptp.cmd(FU.Delete, [h, 0]); end = Math.min(end, Date.now() + 2000);
+      }
+      if (Date.now() < end) await sleep(200);
+    } while (Date.now() < end);
+    return out;
+  }
+  async trigger() {
+    this.pause = true; let files = [];
+    try {
+      await this.liveOff(); files = await this.fetch(0);      // Fotos, die noch von der Kamerataste warten
+      const rc = await this.lead(true); if (rc !== OK) throw new UserError('Die Kamera gibt den Auslöser nicht frei. Verlasse an der Kamera Menü und Wiedergabe.');
+      let r = await this.act(0x0200); const s = r === OK ? await this.idle(4000) : 3;
+      if (s === 3) { await this.act(0x0004); throw new UserError('Nicht ausgelöst, der Fokus wurde nicht gefunden. Mit dem Fokusschalter auf M löst sie immer aus.'); }
+      r = await this.act(0x0304); if (r !== OK) { await this.act(0x0004); throw new UserError('Die Kamera hat nicht ausgelöst.'); }
+      await this.idle(15000); const fresh = await this.fetch(12000); return { fresh, files };
+    } catch (e) { for (const f of files) offer(f.blob, f.name); throw e; }
+    finally { if (!this.needLead) await this.lead(false).catch(() => {}); const rc = await this.liveOn().catch(() => 0); if (rc !== OK) log('Live-Bild danach', hex(rc)); this.pause = false; }
+  }
+  async onCard() { return [1, 2, 3].includes(await this.get(FU.Card)); }
+  async shoot() { const { fresh, files } = await this.trigger(), card = await this.onCard(); return card ? files : [...files, ...fresh]; }
+  async takePhoto() {
+    const { fresh, files } = await this.trigger(), card = await this.onCard(), f = fresh.find(x => x.jpg);
+    for (const x of [...files, ...card ? [] : fresh]) if (x !== f) offer(x.blob, x.name);
+    if (!f) throw new UserError(fresh.length ? 'Die Kamera schickt kein JPEG. Stell die Bildqualität auf JPEG oder RAW+JPEG.' : 'Kein Foto von der Kamera erhalten.');
+    return f;
+  }
+
+  async record(on) {
+    let rc = await this.desc(FU.Do2) ? await this.act(on ? 0x00040000 : 0x00000004, 6, FU.Do2) : -1;
+    if (rc !== OK) rc = await this.act(on ? 0x0804 : 0x0080);
+    log('Aufnahme', on, hex(rc)); if (rc === OK) this.rec = on; this.onstate?.();
+    if (rc !== OK) throw new UserError(on ? 'Aufnahme nicht gestartet. Stell die Kamera auf Film und prüfe die Speicherkarte.' : 'Aufnahme nicht gestoppt. Stoppe sie an der Kamera.');
+  }
+
+  async close() {
+    try {
+      if (this.rec) await timeout(this.record(false), 4000).catch(() => {});
+      await timeout((async () => {
+        await this.liveOff(); if (this.sizeBefore !== undefined) await this.put(FU.Size, this.sizeBefore);
+        await this.lead(false); await this.ptp.cmd(OP.CloseSession);
       })(), 3000);
     } catch (e) { log('Beenden:', e.message); }
     try { await this.ptp.dev.close(); } catch {}
@@ -1148,10 +1810,10 @@ async function start() {
   showMsg(''); $('connect').disabled = true; $('connect').textContent = 'Verbinde …';
   let c;
   try {
-    const known = (await navigator.usb.getDevices()).filter(d => d.vendorId === 0x04A9);
-    const dev = known[0] || await navigator.usb.requestDevice({ filters: [{ vendorId: 0x04A9 }] });
+    const known = (await navigator.usb.getDevices()).filter(d => BRANDS[d.vendorId]);
+    const dev = known[0] || await navigator.usb.requestDevice({ filters: Object.keys(BRANDS).map(v => ({ vendorId: +v })) });
     log('USB:', dev.productName, hex(dev.vendorId) + ':' + hex(dev.productId));
-    c = new Eos(dev);
+    c = new ({ 0x054C: Sony, 0x04DA: Lumix, 0x04CB: Fuji }[dev.vendorId] || Eos)(dev);
     await c.connect();
     enter(c);
   } catch (e) {
@@ -1177,7 +1839,7 @@ async function stop(message) {
 
 async function action(btn, text, done, fn) {
   btn.disabled = true; hint(text);
-  try { await fn(); hint(done, 1500); }
+  try { const t = await fn(); hint(typeof t === 'string' ? t : done, typeof t === 'string' ? 3000 : 1500); }
   catch (e) { log('Aktion:', e.message); if (running) hint(e instanceof UserError ? e.message : 'Hat nicht geklappt: ' + e.message, 4000); }
   finally { btn.disabled = false; }
 }
@@ -1417,6 +2079,7 @@ $('menu').onclick = () => setClean(false);
 /* Lage des Live-Bilds im Koordinatensystem der Kamera; bei anderem Seitenverhältnis mittig beschnitten */
 function camArea() {
   const sp = cam?.space; if (!sp || !cv.width) return null;
+  if (cam.flat) return { x: 0, y: 0, ...sp };      // Raster liegt genau über dem Bild
   const ratio = cv.width / cv.height / (sp.w / sp.h);
   const w = ratio < .98 ? sp.w * ratio : sp.w, h = ratio > 1.02 ? sp.h / ratio : sp.h;
   return { x: (sp.w - w) / 2, y: (sp.h - h) / 2, w, h };
@@ -1464,7 +2127,7 @@ $('shoot').onclick = e => mode() === 'video' ? toggleRec(e.currentTarget) : mode
   ? (armed = Date.now(), hint('Bist du auf Sendung? Zum Auslösen noch einmal tippen.', 3000))
   : tally.state()?.cls === 'program'
   ? hint('Auf Sendung: Auslöser gesperrt, ein Foto würde das Bild unterbrechen.', 3000)
-  : action(e.currentTarget, 'Löse aus …', 'Ausgelöst', () => cam.shoot());
+  : action(e.currentTarget, 'Löse aus …', 'Ausgelöst', snap);
 $('diag').onclick = async e => {
   const b = e.currentTarget;
   try { await navigator.clipboard.writeText([navigator.userAgent, ...logLines].join('\n')); b.textContent = 'Kopiert'; }
@@ -1473,7 +2136,16 @@ $('diag').onclick = async e => {
 };
 
 /* Tally-Anzeige und Einrichtung */
-const save = () => { try { localStorage.setItem('tally', JSON.stringify({ base: tally.base, input: tally.input, frame: tally.frame })); } catch {} };
+/* Zuletzt benutzte Adressen. Die unserer Kirche ist fest eingebaut, damit sie auch auf einem neuen Gerät da ist */
+const HOME = 'http://172.16.9.27:8090';
+let known = []; try { known = JSON.parse(localStorage.getItem('tallyLetzte')) || []; } catch {}
+if (!Array.isArray(known)) known = [];
+function remember() {
+  if (!tally.base) return; const old = known.find(k => k.base === tally.base);
+  known = [{ base: tally.base, input: tally.input ?? old?.input ?? null }, ...known.filter(k => k.base !== tally.base)].slice(0, 3);
+  try { localStorage.setItem('tallyLetzte', JSON.stringify(known)); } catch {}
+}
+const save = () => { remember(); try { localStorage.setItem('tally', JSON.stringify({ base: tally.base, input: tally.input, frame: tally.frame })); } catch {} };
 let hadTally = false, picking = false, reached = null;      // reached: true/false = zuletzt erreichbar oder nicht, null = nicht prüfbar
 /* Rahmen aus der Tally-Seite selbst: Auslesen verbietet der Browser, Anzeigen nicht */
 function frameUrl() { return tally.base + '/' + (tally.input ? '#/eingang/' + tally.input : ''); }
@@ -1515,8 +2187,8 @@ addEventListener('online', () => { if (tally.frame && $('tFrame') && !picking) f
 /* Ein Weg für Eintippen, QR-Code und Link: erst die Daten lesen, sonst die Seite einblenden */
 let finding = 0;
 async function findTally(a) {
-  const id = ++finding; frameOff(); tally.stop();
-  if (a.base !== tally.base) tally.input = null; if (a.input) tally.input = a.input;
+  const id = ++finding; prefs.noTally = false; savePrefs(); frameOff(); tally.stop();
+  if (a.base !== tally.base) tally.input = known.find(k => k.base === a.base)?.input ?? null; if (a.input) tally.input = a.input;
   tally.base = a.base; tally.frame = false; searching = true; reached = null; misses = 0; save(); showTally();
   let open = false;
   try { const o = await (await tally.fetch('/state.json', AbortSignal.timeout(15000))).json(); open = Array.isArray(o.inputs); } catch (e) { log('Tally lesen:', e.message); }
@@ -1540,7 +2212,8 @@ function showTally() {
 tally.onchange = showTally;
 function showInputs() {
   const s = tally.snap;
-  $('tInfo').textContent = !tally.base ? 'QR-Code und Adresse findest du in der Liedertafel unter Einstellungen, wenn die Tally-Website eingeschaltet ist.'
+  $('tOff').hidden = !tally.base;
+  $('tInfo').textContent = !tally.base ? 'Das ist die zuletzt benutzte Adresse. Tippe auf Verbinden, um sie zu nehmen. Einen QR-Code findest du in der Liedertafel unter Einstellungen, wenn die Tally-Website eingeschaltet ist.'
     : searching ? 'Suche … Fragt Chrome nach Geräten im lokalen Netzwerk: zulassen.'
     : tally.frame ? (reached === false ? 'Keine Antwort von dieser Adresse. Prüfe:\n1. Ist das Handy im selben WLAN wie der Computer?\n2. Ist die Tally-Website in der Liedertafel eingeschaltet?\n3. Hat sich die Adresse geändert? Dann scanne den QR-Code neu.\nDie Nummer kannst du trotzdem schon wählen.' : 'Verbunden. Welche Nummer hat deine Kamera am ATEM?')
     : tally.online ? (s.inputs.length ? 'Verbunden. Welcher Eingang ist deine Kamera?' : 'Verbunden, aber der ATEM meldet noch keine Eingänge.')
@@ -1555,11 +2228,11 @@ function showInputs() {
   }));
 }
 let searching = false;
-function openTally() { $('tAddr').value = tally.base.replace(/^http:\/\//, ''); showInputs(); $('tDlg').showModal(); }
+function openTally() { $('tAddr').value = (tally.base || known[0]?.base || HOME).replace(/^http:\/\//, ''); showInputs(); $('tDlg').showModal(); }
 $('tOpen').onclick = $('tally').onclick = openTally;
 $('tClose').onclick = () => $('tDlg').close();
 $('tDlg').addEventListener('close', () => { if (tally.frame && !searching && running && !home && mode() === 'stream') frameOn(); });
-$('tOff').onclick = () => { finding++; searching = false; tally.stop(); tally.base = ''; tally.input = null; tally.frame = false; frameOff(); save(); showTally(); $('tDlg').close(); };
+$('tOff').onclick = () => { remember(); prefs.noTally = true; savePrefs(); finding++; searching = false; tally.stop(); tally.base = ''; tally.input = null; tally.frame = false; frameOff(); save(); showTally(); $('tDlg').close(); };
 $('tForm').onsubmit = e => {
   e.preventDefault(); $('tAddr').blur();
   const a = tally.parse($('tAddr').value);
@@ -1610,8 +2283,14 @@ function openLink() {
   if (mode() !== 'stream') setMode('stream'); findTally(a); if (!$('tDlg').open) openTally();
 }
 addEventListener('hashchange', openLink);
+/* Livestream ohne eingerichtetes Tally: still nachsehen, ob die letzte Adresse hier erreichbar ist, und dann gleich verbinden */
+async function autoTally() {
+  if (tally.base || searching || prefs.noTally || cam instanceof DemoCam || mode() !== 'stream') return;
+  const base = known[0]?.base || HOME, ok = await tally.probe(base, 5000); log('Tally von selbst gesucht:', ok);
+  if (ok && !tally.base && !searching && !prefs.noTally && running && mode() === 'stream' && !$('tDlg').open) findTally({ base, input: null });
+}
 window.addEventListener('offline', () => tally.base && tally.down('WLAN aus'));
-try { const t = JSON.parse(localStorage.getItem('tally')); if (t?.base) { tally.input = t.input; if (t.frame) { tally.frame = true; tally.base = t.base; tally.probe(t.base, 6000).then(ok => { if (tally.frame && tally.base === t.base) { reached = ok; showTally(); } }); } else tally.start(t.base); } } catch {}
+try { const t = JSON.parse(localStorage.getItem('tally')); if (t?.base) { tally.input = t.input; if (t.frame) { tally.base = t.base; remember(); tally.frame = true; tally.probe(t.base, 6000).then(ok => { if (tally.frame && tally.base === t.base) { reached = ok; showTally(); } }); } else tally.start(t.base); } } catch {}
 showTally();
 
 /* ---------- Modi ---------- */
@@ -1649,6 +2328,7 @@ function setMode(k) {
 }
 /* Was beim Start eines Modus an der Kamera passieren muss */
 async function modeStart(c) {
+  autoTally();
   try {
     if (mode() === 'video') {
       await c.movieMode(true);
@@ -1673,7 +2353,7 @@ function showState() {
   for (const b of [$('shoot'), $('shoot2')]) b.classList.toggle('on', on && mode() === 'video' || counting);
   const t = Math.floor((Date.now() - recSince) / 1000), p = n => String(n).padStart(2, '0');
   $('rec').textContent = on ? `${t >= 3600 ? Math.floor(t / 3600) + ':' : ''}${p(Math.floor(t / 60) % 60)}:${p(t % 60)}` : '';
-  $('batt').textContent = BATT[cam?.props.get(PROP.Battery)] ?? '';
+  $('batt').textContent = cam?.battery ?? BATT[cam?.props.get(PROP.Battery)] ?? '';
 }
 setInterval(() => { if (running && pro()) showState(); }, 500);
 async function toggleRec(b) {
@@ -1685,6 +2365,12 @@ async function toggleRec(b) {
 /* ---------- Foto mit Selbstauslöser ---------- */
 let shotRun = 0, counting = false;
 function cancelCount() { shotRun++; const was = counting; counting = false; $('pCount').hidden = true; if (was) showState(); return was; }
+/* Manche Kameras schicken das Foto ans Handy, statt es (nur) auf die Karte zu legen */
+async function snap() {
+  const files = [await cam.shoot()].flat().filter(f => f?.blob); if (!files.length) return;
+  for (const f of files) if (!await saveOut(f.blob, f.name)) offer(f.blob, f.name);
+  return files.length > 1 ? files.length + ' Fotos sind auf dem Handy' : 'Foto ist auf dem Handy';
+}
 async function photo(b) {
   if (cancelCount()) { hint('Abgebrochen', 1500); return; }
   const run = shotRun;
@@ -1693,7 +2379,7 @@ async function photo(b) {
     for (let n = prefs.timer; n > 0; n--) { $('pCount').textContent = n; await sleep(1000); if (run !== shotRun) return; }
     cancelCount();
   }
-  if (cam) await action(b, 'Löse aus …', 'Foto ist auf der Speicherkarte', () => cam.shoot());
+  if (cam) await action(b, 'Löse aus …', 'Foto ist auf der Speicherkarte', snap);
 }
 function setTimer(n) {
   prefs.timer = Math.max(0, Math.min(30, Math.round(+n) || 0)); savePrefs();
