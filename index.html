@@ -87,6 +87,10 @@ dialog h2{font-size:22px;margin-bottom:14px}
 dialog label{display:block;font-weight:600;margin-bottom:6px}
 dialog p{color:var(--mute);font-size:15px;margin:8px 0 14px;white-space:pre-line}
 dialog input{width:100%;min-height:52px;font:inherit;font-size:18px;color:inherit;background:var(--panel);border:1.5px solid var(--line);border-radius:12px;padding:0 14px}
+#lList{display:grid;gap:8px;margin:0 0 14px}
+#lList>div{display:flex;gap:8px}#lList button{min-height:52px;padding:8px 16px;border-radius:12px;background:var(--panel);border:2px solid transparent}
+#lList .pickl{flex:1;min-width:0;text-align:left;font-weight:600;overflow-wrap:anywhere}#lList .pickl small{display:block;color:var(--mute);font-size:14px;font-weight:400}
+#lList .pickl[aria-pressed=true]{border-color:#fff}#lList .drop{color:var(--mute);font-size:15px}#lList .drop.sure{background:#7a1c1c;color:#fff}
 #tList{display:grid;gap:8px;margin:0 0 14px}
 #tList button{min-height:52px;text-align:left;padding:8px 16px;border-radius:12px;background:var(--panel);border:2px solid transparent}
 #tList button[aria-pressed=true]{border-color:#fff}
@@ -135,7 +139,7 @@ body:not([data-pro]) #batt{display:none}
 [data-pro] #full{top:56px}[data-pro] #menu{top:56px}[data-pro] #zero{top:108px}summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var(--text)}
 body:not([data-mode=stream]) :is(#tFrame,#mask,#tPick,#pick,#tOpen){display:none!important}
 body:not([data-pro]) :is(#bHist,#bZebra,#hist,#side,#shoot2){display:none!important}
-body:not([data-mode=video]) :is(#rec,#iso2,#bFalse,#bLut,#lut,#sVid){display:none!important}
+body:not([data-mode=video]) :is(#lOpen,#rec,#iso2,#bFalse,#bLut,#lut,#sVid){display:none!important}
 body:not([data-mode=photo]) :is(#bTimer,#tBox,#pCount){display:none!important}
 body:not([data-mode=booth]) :is(#sBooth,#booth){display:none!important}
 #toMode{color:var(--text);text-decoration:underline;text-underline-offset:3px;min-height:32px;margin:-6px 0;padding:0 6px}
@@ -271,6 +275,7 @@ body[data-pro] #bar{grid-template-columns:repeat(5,1fr)}
   <button class="link" id="bOff" hidden>Kamera trennen</button>
   <button class="second" id="tOpen">Tally-Licht<small id="tSum">Nicht eingerichtet</small></button>
   <button class="second" id="sBooth">Fotobox einstellen<small id="sSum"></small></button>
+  <button class="second" id="lOpen">LUTs für die Vorschau<small id="lSum"></small></button>
   <button class="link" id="demo">Demo ohne Kamera ansehen</button>
   <button class="link" id="diag">Diagnose kopieren</button>
   <p id="ver"></p>
@@ -342,6 +347,15 @@ body[data-pro] #bar{grid-template-columns:repeat(5,1fr)}
   <div class="row"><span></span><button class="link" id="qClose">Abbrechen</button></div>
 </dialog>
 
+<dialog id="lDlg" aria-labelledby="lH">
+  <h2 id="lH">LUT für die Vorschau</h2>
+  <div id="lList"></div>
+  <button class="primary" id="lLoad">Eigene LUT hochladen</button>
+  <input type="file" id="lFile" multiple hidden aria-label="LUT-Dateien">
+  <p id="lInfo" role="status"></p>
+  <div class="row"><span></span><button class="link" id="lClose">Fertig</button></div>
+</dialog>
+
 <dialog id="sDlg" aria-labelledby="sH">
   <h2 id="sH">Modus und Einstellungen</h2>
   <div id="modes2" style="display:grid;gap:8px"></div>
@@ -350,9 +364,7 @@ body[data-pro] #bar{grid-template-columns:repeat(5,1fr)}
     <div class="opt"><label for="q0">Linker Knopf</label><select id="q0"></select></div>
     <div class="opt"><label for="q1">Rechter Knopf</label><select id="q1"></select></div>
     <h3>LUT für die Vorschau</h3>
-    <p id="lInfo" role="status"></p>
-    <div class="acts"><button id="lLoad">.cube-Datei laden</button><button id="lDrop" hidden>Eigene LUT entfernen</button></div>
-    <input type="file" id="lFile" hidden aria-label="LUT-Datei">
+    <button class="second" id="lOpen2">Auswählen oder hochladen<small id="lSum2"></small></button>
   </section>
   <section id="sBox">
     <h3>Fotobox</h3>
@@ -1692,7 +1704,7 @@ const peaking = {
 /* LUT über dem Live-Bild. Histogramm, Zebra, Peaking und False Color rechnen weiter mit dem Original darunter.
    Der Farbwürfel liegt als Kacheln (eine je Blaustufe) in einer Textur. */
 const lutView = {
-  gl: null, own: null, cube: null, seq: 0,
+  gl: null, cube: null, seq: 0,
   /* C-Log 2 / Cinema Gamut nach Rec. 709: Canons Kurve zurückrechnen, Farbraum wandeln, Lichter weich auslaufen lassen */
   clog2() {
     const N = 33, d = new Float32Array(N ** 3 * 3), K = 87.099375, A = .24136077, B = .092864125;
@@ -1709,7 +1721,7 @@ const lutView = {
     for (const raw of text.split(/\r?\n/)) {
       const l = raw.trim(); if (!l || l[0] === '#') continue; const w = l.split(/\s+/);
       if (w[0] === 'LUT_3D_SIZE') size = +w[1];
-      else if (w[0] === 'LUT_1D_SIZE') throw new UserError('Das ist eine 1D-LUT. Du brauchst eine 3D-LUT im Format .cube.');
+      else if (w[0] === 'LUT_1D_SIZE') throw new UserError('Das ist eine 1D-LUT. Es muss eine 3D-LUT im Format .cube sein, zum Beispiel aus DaVinci Resolve mit 33 Punkten.');
       else if (w[0] === 'DOMAIN_MIN') lo = w.slice(1, 4).map(Number); else if (w[0] === 'DOMAIN_MAX') hi = w.slice(1, 4).map(Number);
       else if (/^[-+.\d]/.test(w[0]) && w.length >= 3) v.push(+w[0], +w[1], +w[2]);
     }
@@ -1893,33 +1905,64 @@ function showPeak() {
   peaking.bands = fc || null; $('bFalse').setAttribute('aria-pressed', !!prefs.falsec);
   $('peak').hidden = !prefs.peak && !zebra && !fc; $('bPeak').setAttribute('aria-pressed', !!prefs.peak);
 }
-/* LUT: 1 = eingebaut für C-Log 2, 2 = eigene Datei */
-let baked = null;
+/* LUT: 0 = aus, 1 = eingebaut für C-Log 2, sonst die Kennung einer eigenen Datei. Eigene liegen im Speicher der App auf diesem Gerät */
+let baked = null, luts = null;      // luts: null, solange der Speicher noch nicht gelesen ist
+const LUT_INFO = 'Wähle auch mehrere .cube-Dateien auf einmal. Die LUT gilt nur für das Bild auf dem Handy, die Aufnahme bleibt unverändert.';
+const ownLut = id => luts?.find(l => l.id === id);
+const lutName = () => !prefs.lut ? 'Aus' : prefs.lut === 1 ? 'C-Log 2 nach Rec. 709' : ownLut(prefs.lut)?.name ?? 'Aus';
 function showLut() {
-  if (prefs.lut === 2 && !lutView.own) prefs.lut = 0;
-  if (prefs.lut && mode() === 'video') {
+  if (luts && typeof prefs.lut === 'string' && !ownLut(prefs.lut)) { prefs.lut = 0; savePrefs(); }
+  const cube = prefs.lut === 1 ? baked ??= lutView.clog2() : ownLut(prefs.lut);
+  if (cube && mode() === 'video') {
     if (!lutView.gl && !lutView.init()) { prefs.lut = 0; hint('LUTs kann dieses Gerät nicht darstellen.', 3000); }
-    else { const c = prefs.lut === 2 ? lutView.own : baked ??= lutView.clog2(); if (lutView.cube !== c) lutView.load(c); }
+    else if (lutView.cube !== cube) lutView.load(cube);
   }
-  $('lut').hidden = !prefs.lut; $('bLut').setAttribute('aria-pressed', !!prefs.lut);
-  $('lInfo').textContent = (lutView.own ? `Eigene LUT: ${lutView.own.name}.` : 'Eingebaut ist eine LUT für C-Log 2 mit Cinema Gamut.') + ' Die Aufnahme bleibt unverändert.';
-  $('lDrop').hidden = !lutView.own;
+  $('lut').hidden = !cube || !prefs.lut; $('bLut').setAttribute('aria-pressed', !!prefs.lut);
+  $('lSum').textContent = $('lSum2').textContent = lutName();
 }
-$('bLut').onclick = () => {
-  prefs.lut = (prefs.lut + 1) % (lutView.own ? 3 : 2); showLut(); showPeak(); savePrefs();
-  hint(prefs.lut ? `LUT: ${prefs.lut === 1 ? 'C-Log 2 nach Rec. 709' : lutView.own.name}. Nur Vorschau, die Aufnahme bleibt Log.` : 'LUT: aus', prefs.lut ? 3500 : 1500);
-};
+function pickLut(id) {
+  prefs.lut = id; savePrefs(); showLut(); showPeak(); listLuts();
+  if (running && !home && mode() === 'video') { $('lDlg').close(); if ($('sDlg').open) $('sDlg').close(); hint(prefs.lut ? `LUT: ${lutName()}. Nur Vorschau, die Aufnahme bleibt unverändert.` : 'LUT: aus', prefs.lut ? 3500 : 1500); }
+}
+function listLuts() {
+  $('lList').replaceChildren(...[{ id: 0, name: 'Aus' }, { id: 1, name: 'C-Log 2 nach Rec. 709', sub: 'Eingebaut, für Canon' }, ...(luts || []).map(l => ({ id: l.id, name: l.name, sub: `Eigene, ${l.size} Punkte`, own: true }))].map(l => {
+    const row = document.createElement('div'), b = document.createElement('button'); b.type = 'button'; b.className = 'pickl'; b.textContent = l.name; b.setAttribute('aria-pressed', prefs.lut === l.id);
+    if (l.sub) { const t = document.createElement('small'); t.textContent = l.sub; b.append(t); }
+    b.onclick = () => pickLut(l.id); row.append(b);
+    if (l.own) {
+      const x = document.createElement('button'); x.type = 'button'; x.className = 'drop'; x.textContent = 'Entfernen'; x.setAttribute('aria-label', l.name + ' entfernen');
+      x.onclick = async () => {
+        if (!x.classList.contains('sure')) { x.classList.add('sure'); x.textContent = 'Wirklich?'; setTimeout(() => { x.classList.remove('sure'); x.textContent = 'Entfernen'; }, 3000); return; }
+        luts = luts.filter(k => k.id !== l.id); showLut(); showPeak(); listLuts(); await keepLuts();
+      };
+      row.append(x);
+    }
+    return row;
+  }));
+}
+async function keepLuts() { try { await store.run('meta', 'readwrite', s => s.put(luts, 'luts')); return true; } catch (e) { log('LUT merken:', e.message); return false; } }
+function openLuts() { $('lInfo').textContent = LUT_INFO; listLuts(); $('lDlg').showModal(); }
+$('bLut').onclick = $('lOpen').onclick = $('lOpen2').onclick = openLuts;
+$('lClose').onclick = () => $('lDlg').close();
 $('lLoad').onclick = () => $('lFile').click();
 $('lFile').onchange = async e => {
-  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-  try {
-    if (f.size > 30e6) throw new UserError('Diese Datei ist zu groß für eine LUT.');
-    lutView.own = { ...lutView.parse(await f.text()), name: f.name.replace(/\.cube$/i, '') };
-    prefs.lut = 2; savePrefs(); showLut(); showPeak();
-    await store.run('meta', 'readwrite', s => s.put(lutView.own, 'lut')).catch(x => log('LUT merken:', x.message));
-  } catch (x) { log('LUT:', x.message); $('lInfo').textContent = x instanceof UserError ? x.message : 'Die Datei ließ sich nicht lesen.'; }
+  const files = [...e.target.files], bad = [], good = []; e.target.value = ''; if (!files.length) return;
+  $('lInfo').textContent = 'Lade …'; await lutsReady;
+  for (const f of files) {
+    const name = f.name.replace(/\.(cube|txt)$/i, '');
+    try {
+      if (/\.zip$/i.test(f.name)) throw new UserError('Das ist ein ZIP-Archiv. Entpacke es zuerst und wähle dann die .cube-Datei.');
+      if (f.size > 30e6) throw new UserError('Diese Datei ist zu groß für eine LUT.');
+      const l = { ...lutView.parse(await f.text()), name, id: 'u' + Date.now() + '-' + good.length }, old = luts.findIndex(k => k.name === name);
+      if (old >= 0) { l.id = luts[old].id; luts[old] = l; } else luts.push(l);      // gleicher Name: neue Fassung ersetzt die alte
+      good.push(l);
+    } catch (x) { log('LUT:', f.name, x.message); bad.push(`${f.name}: ${x instanceof UserError ? x.message : 'Die Datei ließ sich nicht lesen.'}`); }
+  }
+  let kept = true; if (good.length) { kept = await keepLuts(); navigator.storage?.persist?.().catch(() => {}); }
+  if (good.length) { prefs.lut = good.at(-1).id; savePrefs(); showLut(); showPeak(); }
+  listLuts();
+  $('lInfo').textContent = [good.length === 1 ? `„${good[0].name}“ ist geladen und eingeschaltet.` : good.length ? `${good.length} LUTs geladen, „${good.at(-1).name}“ ist eingeschaltet.` : '', ...bad, kept ? '' : 'Der Speicher ist voll, nach dem Schließen der App sind sie wieder weg.'].filter(Boolean).join('\n');
 };
-$('lDrop').onclick = () => { lutView.own = null; if (prefs.lut === 2) prefs.lut = 1; savePrefs(); showLut(); store.run('meta', 'readwrite', s => s.delete('lut')).catch(() => {}); };
 $('bFalse').onclick = () => {
   prefs.falsec = (prefs.falsec + 1) % FALSE.length; showPeak(); savePrefs(); histAt = 0;
   hint(prefs.falsec ? `False Color, ${FALSE[prefs.falsec][0]}: Grün = Mittelgrau, Rosa = helle Haut, Gelb = sehr hell, Rot = ausgebrannt, Blau und Lila = sehr dunkel` : 'False Color: aus', prefs.falsec ? 6000 : 1500);
@@ -2644,9 +2687,16 @@ for (const t of ['touchend', 'touchcancel']) addEventListener(t, () => {
 });
 
 booth.show('idle'); showMode(); showHome(); showPeak();
-if (prefs.lut !== 2) showLut();
+if (prefs.lut === 1) showLut();
 openLink();
-store.run('meta', 'readonly', s => s.get('lut')).then(l => { if (l) lutView.own = l; showLut(); }).catch(() => showLut());
+const lutsReady = (async () => {
+  let list = null, one = null;
+  try { list = await store.run('meta', 'readonly', s => s.get('luts')); if (!list) one = await store.run('meta', 'readonly', s => s.get('lut')); } catch (e) { log('LUTs lesen:', e.message); }
+  luts = Array.isArray(list) ? list : one ? [{ ...one, id: 'u1' }] : [];
+  if (prefs.lut === 2) prefs.lut = one ? 'u1' : 0;      // frühere Fassung kannte nur eine eigene LUT
+  if (one) await keepLuts();
+  showLut(); showPeak();
+})();
 
 if (!navigator.usb) {
   $('connect').disabled = true;
