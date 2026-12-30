@@ -193,6 +193,9 @@ body[data-pro] #bar{grid-template-columns:repeat(5,1fr)}
 #bPrint .no{min-height:64px;padding:0 24px;border-radius:16px;background:#444;color:#fff;font-size:20px;font-weight:700}
 #bQr{max-width:360px}#bQr canvas,#gQrBox canvas{display:block;width:clamp(150px,44vmin,340px);height:auto;margin:0 auto;border-radius:12px;image-rendering:pixelated;background:#fff}
 #gQrBox{text-align:center;margin-top:12px}
+#kDlg{width:min(340px,calc(100vw - 24px));text-align:center;padding:18px}#kDots{height:28px;font-size:28px;letter-spacing:10px;line-height:1;margin-bottom:10px}
+#kPad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}#kPad button{min-height:56px;border-radius:12px;background:var(--line);font-size:24px;font-weight:650}
+@media (max-height:460px){#kDlg{padding:10px 18px;width:min(480px,calc(100vw - 24px))}#kDlg h2{font-size:18px;margin-bottom:4px}#kDlg p{margin:2px 0 6px}#kPad{grid-template-columns:repeat(6,1fr)}#kPad button{min-height:52px}}
 /* Mit QR-Code steht das Foto neben (quer) oder über (hochkant) den Knöpfen und bleibt ganz sichtbar */
 #booth.side #bAsk{width:100%;max-width:340px}
 #booth.side #bPrint{position:absolute;align-self:stretch;margin:0;border-radius:0;background:#15181a;flex-direction:column;flex-wrap:nowrap;justify-content:safe center;gap:12px;padding:12px;max-width:none;max-height:none}
@@ -221,7 +224,7 @@ body[data-pro] #bar{grid-template-columns:repeat(5,1fr)}
 @media print and (orientation:portrait){#paper .p{display:block}}
 /* Einstellungen und Galerie */
 .opt{flex-wrap:wrap;padding:6px 0;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;border-top:1px solid var(--line)}
-.seg{display:flex;gap:4px}.seg button{white-space:nowrap;min-width:48px;min-height:44px;padding:0 12px;border-radius:10px;background:var(--panel);border:2px solid transparent}
+.seg{display:flex;flex-wrap:wrap;gap:4px}.seg button{white-space:nowrap;min-width:48px;min-height:44px;padding:0 12px;border-radius:10px;background:var(--panel);border:2px solid transparent}
 .seg button[aria-pressed=true]{border-color:#fff}
 #sDlg .timer,#tBox .timer{display:grid;grid-template-columns:52px 1fr 52px;gap:4px 12px;padding:10px 0}
 .timer label{grid-column:1/3;margin:0;font-weight:400}.timer output{text-align:right;font-weight:650;white-space:nowrap;justify-self:end}
@@ -390,6 +393,12 @@ body[data-pro] #bar{grid-template-columns:repeat(5,1fr)}
   <div class="row"><span></span><button class="link" id="lClose">Fertig</button></div>
 </dialog>
 
+<dialog id="kDlg" aria-labelledby="kH">
+  <h2 id="kH"></h2><p id="kInfo" role="status"></p><div id="kDots" aria-live="polite"></div>
+  <div id="kPad"></div>
+  <button class="link" id="kNo">Abbrechen</button>
+</dialog>
+
 <dialog id="sDlg" aria-labelledby="sH">
   <h2 id="sH">Modus und Einstellungen</h2>
   <div id="modes2" style="display:grid;gap:8px"></div>
@@ -409,6 +418,9 @@ body[data-pro] #bar{grid-template-columns:repeat(5,1fr)}
     <div class="opt"><span>Speichern in</span><div class="seg" id="oSave"></div></div>
     <p id="sInfo" role="status"></p>
     <div class="acts"><button id="sFolder" hidden>Ordner wählen</button><button id="sPend" hidden></button><button id="sGal">Galerie öffnen</button><button id="sClear">Galerie leeren</button></div>
+    <h3>Sperre für Gäste</h3>
+    <p id="kSet"></p>
+    <div class="acts"><button id="kNew">PIN festlegen</button><button id="kOff" hidden>PIN entfernen</button></div>
     <h3>Drucken</h3>
     <div class="opt"><span>Nach dem Foto fragen</span><div class="seg" id="oPrint"></div></div>
     <div id="pBox">
@@ -1939,7 +1951,7 @@ function goLive() {
   if (prefs.level && mode() !== 'booth') levelOn();
   showState(); showTally(); showExposure(); layout(); modeStart(cam);
 }
-$('bBack').onclick = goHome;
+$('bBack').onclick = async () => { if (await lock.pass()) goHome(); };
 
 function showGrid() { $('grid').hidden = !prefs.grid; $('bGrid').setAttribute('aria-pressed', prefs.grid); }
 $('bGrid').onclick = () => { prefs.grid = !prefs.grid; savePrefs(); showGrid(); };
@@ -2169,7 +2181,7 @@ async function setClean(on) {
   $('live').classList.toggle('clean', on); if (on) { $('tBox').hidden = true; $('bTimer').setAttribute('aria-pressed', false); } layout();
   if (on) {
     hint('Aufs Bild tippen setzt den Fokus', 2500);
-    if (!document.fullscreenElement) try { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); } catch {}
+    if (!isFull()) try { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); } catch {}
   } else { hint(''); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); }
 }
 $('full').onclick = () => setClean(true);
@@ -2408,7 +2420,7 @@ function showMode() {
   document.querySelectorAll('.mode').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === mode()));
   $('toMode').textContent = MODES[mode()][0]; $('shoot').setAttribute('aria-label', mode() === 'video' ? 'Aufnahme starten oder stoppen' : 'Foto auslösen'); $('shoot2').setAttribute('aria-label', $('shoot').getAttribute('aria-label'));
   $('sBox').hidden = mode() !== 'booth'; $('sOff').hidden = !running || home;
-  $('sSum').textContent = `${prefs.count ? `Countdown ${prefs.count} s` : 'Ohne Countdown'}, speichert in ${{ download: 'Downloads', folder: 'deinen Ordner', app: 'der App' }[prefs.save]}${prefs.print ? ', Drucken an' : ''}${prefs.cloud ? ', Cloud an' : ''}${prefs.cloud && prefs.qr ? ', QR-Code an' : ''}`;
+  $('sSum').textContent = `${prefs.count ? `Countdown ${prefs.count} s` : 'Ohne Countdown'}, ${{ download: 'speichert in Downloads', folder: 'speichert in deinen Ordner', app: 'speichert in der App', none: 'speichert nur in der Cloud' }[prefs.save]}${prefs.print ? ', Drucken an' : ''}${prefs.cloud ? ', Cloud an' : ''}${prefs.cloud && prefs.qr ? ', QR-Code an' : ''}`;
 }
 function setMode(k) {
   if (k === mode()) return;
@@ -2438,7 +2450,8 @@ async function modeStart(c) {
     }
   } catch (e) { log('Modus:', e.message); }
 }
-$('toMode').onclick = () => { showBoothSettings(); $('sDlg').showModal(); };
+function openSettings() { if ($('gDlg').open) $('gDlg').close(); showBoothSettings(); if (!$('sDlg').open) $('sDlg').showModal(); }
+$('toMode').onclick = async () => { if (await lock.pass()) openSettings(); };
 $('sBooth').onclick = $('toMode').onclick;
 $('sClose').onclick = () => $('sDlg').close();
 $('sOff').onclick = () => { $('sDlg').close(); goHome(); };
@@ -2570,7 +2583,7 @@ async function folderReady(ask) {
 }
 /* true = Original ist außerhalb der App angekommen */
 async function saveOut(blob, name, ask = false) {
-  if (prefs.save === 'app') return false;
+  if (prefs.save === 'app' || prefs.save === 'none') return false;
   if (prefs.save === 'download') { offer(blob, name); return true; }
   try {
     const h = await folderReady(ask); if (!h) return false;
@@ -2581,7 +2594,9 @@ async function saveOut(blob, name, ask = false) {
 async function keepPhoto(blob, id = Date.now()) {
   const d = new Date(id), p = n => String(n).padStart(2, '0');
   const name = `Fotobox_${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}-${p(d.getMinutes())}-${p(d.getSeconds())}.jpg`;
-  if (prefs.cloud) cloud.add(d.getTime(), name, blob);
+  const sent = prefs.cloud ? cloud.add(d.getTime(), name, blob) : false;
+  /* „Aus“: Das Foto wartet nur in der Warteschlange der Cloud. Klappt schon das nicht, bleibt es doch in der App */
+  if (prefs.save === 'none' && await sent) return null;
   const out = await saveOut(blob, name);
   let view = blob;
   try {
@@ -2629,8 +2644,8 @@ const cloud = {
     try {
       if (prefs.small) blob = await this.shrink(blob).catch(() => blob);
       await store.run('meta', 'readwrite', s => s.put({ name: name.replace('.jpg', `_${this.conf.dev}${id % 1000}.jpg`), blob }, 'cloud:' + id));
-    } catch (e) { log('Cloud merken:', e.message); this.error = 'Der Speicher am Handy ist voll, ein Foto wurde nicht hochgeladen.'; }
-    this.wait = 0; this.pump();
+    } catch (e) { log('Cloud merken:', e.message); this.error = 'Der Speicher am Handy ist voll, ein Foto wurde nicht hochgeladen.'; return false; }
+    this.wait = 0; this.pump(); return true;
   },
   async shrink(blob) {
     const b = await createImageBitmap(blob), f = Math.min(1, 2560 / Math.max(b.width, b.height)), c = document.createElement('canvas');
@@ -2699,7 +2714,7 @@ $('cTest').onclick = async () => {
   } catch (e) { log('Cloud prüfen:', e.name, e.message); say(e instanceof UserError ? e.message : 'Keine Antwort. Stimmt die Adresse, und hat das Handy Internet? Die Cloud muss außerdem Anfragen vom Kamera-Monitor erlauben (CORS).'); }
 };
 $('cDrop').onclick = async () => {
-  if (Date.now() - (cloud.dropAt || 0) > 5000) { cloud.dropAt = Date.now(); $('cDrop').textContent = 'Wirklich nicht hochladen?'; return; }
+  if (Date.now() - (cloud.dropAt || 0) > 5000) { cloud.dropAt = Date.now(); $('cDrop').textContent = prefs.save === 'none' ? 'Wirklich löschen?' : 'Wirklich nicht hochladen?'; return; }
   for (const k of await cloud.keys()) await store.run('meta', 'readwrite', s => s.delete(k)); cloud.dropAt = 0; cloud.error = ''; cloud.tell();
 };
 addEventListener('online', () => { cloud.wait = 0; cloud.pump(); });
@@ -2776,6 +2791,65 @@ async function drawQr(canvas, text) {
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) g.fillRect((x + 4) * z, (y + 4) * z, z, z);
 }
 
+/* Vom Startbildschirm aus läuft die App schon ohne Leisten (display: fullscreen). Dann entfällt der Vollbildwunsch
+   und mit ihm die Meldung von Chrome, wie man das Vollbild verlässt. */
+const isFull = () => !!document.fullscreenElement || matchMedia('(display-mode: fullscreen)').matches;
+
+/* ---------- PIN für Gäste ----------
+   Schützt Einstellungen und Ausgang, solange die Fotobox läuft. Gespeichert wird nur ein Prüfwert, nicht die PIN. */
+const lock = {
+  hash: '', salt: '', bad: 0, until: 0, done: null, typed: '',
+  get on() { return !!this.hash && running && !home && mode() === 'booth'; },
+  async sum(pin) { return [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(this.salt + pin)))].map(x => x.toString(16).padStart(2, '0')).join(''); },
+  keep() { try { this.hash ? localStorage.setItem('pin', JSON.stringify([this.salt, this.hash])) : localStorage.removeItem('pin'); } catch {} },
+  dots() { $('kDots').textContent = '•'.repeat(this.typed.length); },
+  /* Fragt eine PIN ab; check(pin) gibt true zurück oder den Text, warum es nicht geht */
+  ask(title, info, check) {
+    if ($('kDlg').open) return Promise.resolve(false);
+    $('kH').textContent = title; $('kInfo').textContent = info; this.typed = ''; this.dots(); $('kDlg').showModal();
+    clearTimeout(this.idle); const wake = () => { clearTimeout(this.idle); this.idle = setTimeout(() => $('kDlg').close(), 30000); }; wake();
+    return new Promise(ok => {
+      this.done = ok;
+      this.key = async k => {
+        wake(); if (k === '⌫') this.typed = this.typed.slice(0, -1); else if (k !== 'OK') { if (this.typed.length < 8) this.typed += k; }
+        this.dots(); if (k !== 'OK') return;
+        const pin = this.typed; this.typed = ''; const a = await check(pin); this.dots();
+        if (a === true) { this.done = null; $('kDlg').close(); ok(true); } else $('kInfo').textContent = a;
+      };
+    });
+  },
+  /* true = frei */
+  async pass() {
+    if (!this.on) return true;
+    return this.ask('PIN eingeben', 'Nur für den Veranstalter', async pin => {
+      if (Date.now() < this.until) return `Zu viele Versuche. Warte noch ${Math.ceil((this.until - Date.now()) / 1000)} Sekunden.`;
+      if (await this.sum(pin) === this.hash) { this.bad = 0; return true; }
+      if (++this.bad >= 5) { this.bad = 0; this.until = Date.now() + 30000; return 'Zu viele Versuche. Warte 30 Sekunden.'; }
+      return 'Falsche PIN';
+    });
+  },
+  async set() {
+    let first = ''; const len = p => p.length >= 4 ? true : 'Nimm mindestens 4 Ziffern.';
+    if (!await this.ask('Neue PIN', '4 bis 8 Ziffern', async p => { first = p; return len(p); })) return;
+    if (!await this.ask('PIN wiederholen', 'Zur Sicherheit noch einmal', async p => p === first ? true : 'Das ist nicht dieselbe PIN.')) return;
+    this.salt = crypto.randomUUID(); this.hash = await this.sum(first); this.keep(); this.bad = this.until = 0; this.tell(); this.trap();
+  },
+  tell() {
+    $('kNew').textContent = this.hash ? 'PIN ändern' : 'PIN festlegen'; $('kOff').hidden = !this.hash;
+    $('kSet').textContent = this.hash ? 'Solange die Fotobox läuft, fragt sie vor den Einstellungen und vor dem Ausgang nach der PIN. PIN vergessen? App ganz schließen und neu öffnen, dann auf der Startseite „Fotobox einstellen“.' : 'Mit einer PIN kommen Gäste nicht an die Einstellungen und nicht aus der Fotobox heraus.';
+  },
+  /* Zurück-Taste und Wischgeste: ein Zwischenschritt im Verlauf fängt sie ab */
+  trap() { if (this.on && !history.state?.box) history.pushState({ box: 1 }, ''); }
+};
+try { [lock.salt, lock.hash] = JSON.parse(localStorage.getItem('pin')) || ['', '']; } catch {}
+$('kPad').replaceChildren(...['1', '2', '3', '4', '5', '6', '7', '8', '9', '⌫', '0', 'OK'].map(k => { const b = document.createElement('button'); b.type = 'button'; b.textContent = k; if (k === '⌫') b.setAttribute('aria-label', 'Letzte Ziffer löschen'); b.onclick = () => lock.key?.(k); return b; }));
+$('kNo').onclick = () => $('kDlg').close();
+$('kDlg').addEventListener('close', () => { if ($('kDlg').open) return; clearTimeout(lock.idle); lock.typed = ''; lock.key = null; const f = lock.done; lock.done = null; f?.(false); });
+$('kDlg').addEventListener('keydown', e => { if (/^\d$/.test(e.key)) lock.key?.(e.key); else if (e.key === 'Backspace') lock.key?.('⌫'); else if (e.key === 'Enter' && e.target.tagName !== 'BUTTON') lock.key?.('OK'); });
+$('kNew').onclick = () => lock.set(); $('kOff').onclick = () => { lock.hash = lock.salt = ''; lock.keep(); lock.tell(); };
+addEventListener('popstate', async () => { if (!lock.on) return; lock.trap(); if (await lock.pass()) openSettings(); });
+$('booth').addEventListener('pointerdown', () => lock.trap());
+
 /* ---------- Fotobox ---------- */
 const booth = {
   state: 'idle', run: 0, url: '', answer: null,
@@ -2796,7 +2870,7 @@ const booth = {
     if (cloud.links.has(id)) got(cloud.links.get(id));
   },
   reset() { this.run++; this.answer?.(0); clearTimeout(this.alarm); cloud.onlink = cloud.onfail = null; this.show('idle'); if (this.url) { URL.revokeObjectURL(this.url); this.url = ''; } $('booth').classList.remove('flash', 'side', 'both'); },
-  async count() { try { const n = (await store.all()).length; $('bGal').textContent = n ? `Galerie (${n})` : 'Galerie'; } catch {} },
+  async count() { try { const n = (await store.all()).length; $('bGal').textContent = n ? `Galerie (${n})` : 'Galerie'; $('bGal').style.display = n || prefs.save !== 'none' ? '' : 'none'; } catch {} },
   tap() {
     /* Ein Doppeltipp beim Start soll nicht gleich wieder abbrechen */
     if (this.state === 'count') { if (Date.now() - this.began > 500) { this.reset(); hint('Abgebrochen', 1500); } return; }
@@ -2805,7 +2879,7 @@ const booth = {
   async shoot() {
     const run = ++this.run, c = cam, on = () => run === this.run && cam === c;
     /* Der Tipp darf Vollbild und Ordnerzugriff freischalten */
-    if (!document.fullscreenElement) document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+    if (!isFull()) document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
     if (prefs.save === 'folder') folderReady(true).catch(() => {});
     navigator.storage?.persist?.().catch(() => {});
     this.began = Date.now(); hint(''); if (prefs.count) this.show('count');
@@ -2857,12 +2931,13 @@ $('oCount').oninput = e => setCount(e.target.value);
 $('oLess').onclick = () => setCount(prefs.count - 1); $('oMore').onclick = () => setCount(prefs.count + 1);
 let clearAt = 0;
 async function showBoothSettings(quiet) {
-  showMode();
+  if (prefs.save === 'none' && !prefs.cloud) { prefs.save = 'app'; savePrefs(); }      // ohne Hochladen wäre das Foto sonst nirgends
+  showMode(); lock.tell();
   setCount(prefs.count);
   seg('oShow', 'show', [[4, '4 s'], [8, '8 s'], [15, '15 s']]);
   seg('oMirror', 'mirror', [[true, 'Ja'], [false, 'Nein']]);
   const canFolder = 'showDirectoryPicker' in window;
-  seg('oSave', 'save', [...(canFolder ? [['folder', 'Ordner']] : []), ['download', 'Downloads'], ['app', 'Nur App']]);
+  seg('oSave', 'save', [...(canFolder ? [['folder', 'Ordner']] : []), ['download', 'Downloads'], ['app', 'Nur App'], ...(prefs.cloud ? [['none', 'Aus']] : [])]);
   $('sFolder').hidden = prefs.save !== 'folder';
   seg('oPrint', 'print', [[true, 'An'], [false, 'Aus']]); seg('oMax', 'copies', [1, 2, 3, 4].map(n => [n, n + '×'])); $('pBox').hidden = !prefs.print;
   seg('oCloud', 'cloud', [[true, 'An'], [false, 'Aus']], () => cloud.pump()); {
@@ -2875,14 +2950,15 @@ async function showBoothSettings(quiet) {
   }
   seg('oSize', 'small', [[false, 'Original'], [true, 'Klein']]); $('cBox').hidden = !prefs.cloud;
   if (document.activeElement !== $('cUrl') && document.activeElement !== $('cKey')) { $('cUrl').value = cloud.conf.url; $('cKey').value = cloud.conf.key; }
-  if (booth.state === 'idle') booth.show('idle'); if (!quiet) cloud.note = ''; cloud.tell();
+  if (booth.state === 'idle') { booth.show('idle'); booth.count(); } if (!quiet) cloud.note = ''; cloud.tell();
   const h = prefs.save === 'folder' ? await store.folder() : null, ready = h && await folderReady(false).catch(() => null);
   $('sFolder').textContent = !h ? 'Ordner wählen' : ready ? 'Anderen Ordner wählen' : 'Zugriff erlauben';
   $('sInfo').textContent = prefs.save === 'download' ? (canFolder ? 'Chrome meldet jeden Download einzeln. Ohne Meldungen geht es mit „Ordner“.' : 'Chrome meldet jeden Download einzeln.') + ' Fragt Chrome beim zweiten Foto, ob mehrere Dateien geladen werden dürfen: zulassen.'
+    : prefs.save === 'none' ? 'Auf dem Handy wird nichts dauerhaft gespeichert. Ein Foto bleibt nur so lange hier, bis es hochgeladen ist, und die Galerie der Fotobox bleibt leer.'
     : prefs.save === 'app' ? 'Die Fotos liegen nur in dieser App. Löschst du die Browserdaten, sind sie dort weg. Auf der Speicherkarte bleiben sie.'
     : !h ? 'Wähle einmal einen Ordner, zum Beispiel einen neuen Ordner „Fotobox“ unter Bilder. Bis dahin bleiben die Fotos in der App.' : ready ? `Fotos landen in „${h.name}“.` : `Für „${h.name}“ fehlt die Erlaubnis.`;
   const all = await store.all().catch(() => []), open = all.filter(f => f.full);
-  $('sPend').hidden = !open.length || prefs.save === 'app'; $('sPend').textContent = `${open.length} ${open.length === 1 ? 'Foto' : 'Fotos'} jetzt sichern`;
+  $('sPend').hidden = !open.length || prefs.save === 'app' || prefs.save === 'none'; $('sPend').textContent = `${open.length} ${open.length === 1 ? 'Foto' : 'Fotos'} jetzt sichern`;
   $('sGal').hidden = $('sClear').hidden = !all.length; $('sClear').textContent = 'Galerie leeren'; clearAt = 0;
 }
 $('sFolder').onclick = async () => {
@@ -2920,7 +2996,8 @@ async function openGallery() {
 }
 function big(f, u) {
   shown = f; $('gAsk').hidden = true; $('gPrint').hidden = !prefs.print; $('gQr').hidden = !f?.link; $('gQrBox').hidden = true; $('gBig').hidden = !f; $('gGrid').hidden = !!f; if (f) $('gBig').querySelector('img').src = u;
-  $('gShare').hidden = !f || !navigator.canShare?.({ files: [new File([f.view], f.name, { type: 'image/jpeg' })] });
+  $('gLoad').hidden = lock.on;      // Teilen und Herunterladen führen aus der App heraus
+  $('gShare').hidden = lock.on || !f || !navigator.canShare?.({ files: [new File([f.view], f.name, { type: 'image/jpeg' })] });
 }
 $('bGal').onclick = $('sGal').onclick = openGallery;
 $('gClose').onclick = () => $('gDlg').close(); $('gBack').onclick = () => big(null);
