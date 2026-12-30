@@ -188,6 +188,23 @@ body[data-pro] #bar{grid-template-columns:repeat(5,1fr)}
 #bGal{left:20px;padding:0 20px;font-size:17px}#bGear{right:20px;display:grid;place-items:center}
 #bGear svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round}
 #bGear.hold{background:#fff;color:#111;transition:background 1s,color 1s}
+#bPrint{position:relative;z-index:1;align-self:end;margin-bottom:5vh;padding:14px 18px 18px;border-radius:24px;background:#000c;max-width:calc(100% - 24px)}
+#bPrint b{display:block;font-size:clamp(20px,4.5vmin,36px);margin-bottom:10px}
+.copies{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
+.copies button{min-width:64px;min-height:64px;padding:0 20px;border-radius:16px;background:#fff;color:#111;font-size:26px;font-weight:700}.copies .no{background:#444;color:#fff;font-size:20px}
+#bUp{position:absolute;top:16px;left:50%;transform:translateX(-50%);padding:5px 14px;border-radius:999px;background:#0009;color:#fffd;font-size:15px;white-space:nowrap}
+#paper{display:none}
+@page{margin:0}
+@media print{
+  html,body{background:#fff!important;height:auto!important;overflow:visible!important}
+  body>:not(#paper){display:none!important}
+  #paper{display:block}
+  #paper div{height:99.5vh;width:100vw;overflow:hidden;break-after:page;break-inside:avoid}#paper div:last-child{break-after:auto}
+  #paper img{display:none;width:100%;height:100%}
+  #paper img{object-fit:cover}
+}
+@media print and (orientation:landscape){#paper .l{display:block}}
+@media print and (orientation:portrait){#paper .p{display:block}}
 /* Einstellungen und Galerie */
 .opt{flex-wrap:wrap;padding:6px 0;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;border-top:1px solid var(--line)}
 .seg{display:flex;gap:4px}.seg button{white-space:nowrap;min-width:48px;min-height:44px;padding:0 12px;border-radius:10px;background:var(--panel);border:2px solid transparent}
@@ -200,6 +217,7 @@ body[data-pro] #bar{grid-template-columns:repeat(5,1fr)}
 #bStop{align-self:end;margin-bottom:7vh;padding:10px 24px;border-radius:999px;background:#000b;font-size:clamp(17px,3.4vmin,30px)}
 .opt label{margin:0;font-weight:400}.opt select{min-height:48px;min-width:130px;padding:0 12px;font:inherit;font-weight:650;color:inherit;background:var(--panel);border:1.5px solid var(--line);border-radius:10px}
 #sDlg h3{font-size:17px;margin:18px 0 8px}
+#cBox label,#cBox input{margin-top:8px}#cBox .acts{margin-top:12px}#cBox .opt{margin-top:12px}
 #gDlg{width:calc(100vw - 24px);max-width:1100px}
 #gGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin:12px 0}
 #gGrid button{aspect-ratio:3/2;border-radius:8px;overflow:hidden;background:var(--panel)}#gGrid img{width:100%;height:100%;object-fit:cover;display:block}
@@ -305,6 +323,8 @@ body[data-pro] #bar{grid-template-columns:repeat(5,1fr)}
     <div id="booth">
       <span id="bIdle">Tippe für ein Foto</span><span id="bCount" hidden></span><span id="bStop" hidden>Zum Abbrechen tippen</span><span id="bText" role="status" hidden></span>
       <img id="bShow" alt="Dein Foto" hidden><button id="bAgain" hidden>Weiter</button>
+      <div id="bPrint" hidden><b>Foto ausdrucken?</b><div class="copies" id="bCopies"></div></div>
+      <span id="bUp" hidden>Fotos werden hochgeladen</span>
       <button id="bGal">Galerie</button>
       <button id="bGear" aria-label="Einstellungen: lange drücken"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button>
     </div>
@@ -375,13 +395,30 @@ body[data-pro] #bar{grid-template-columns:repeat(5,1fr)}
     <div class="opt"><span>Speichern in</span><div class="seg" id="oSave"></div></div>
     <p id="sInfo" role="status"></p>
     <div class="acts"><button id="sFolder" hidden>Ordner wählen</button><button id="sPend" hidden></button><button id="sGal">Galerie öffnen</button><button id="sClear">Galerie leeren</button></div>
+    <h3>Drucken</h3>
+    <div class="opt"><span>Nach dem Foto fragen</span><div class="seg" id="oPrint"></div></div>
+    <div id="pBox">
+      <div class="opt"><span>Höchstens pro Foto</span><div class="seg" id="oMax"></div></div>
+      <p id="pInfo">Der Drucker muss im selben WLAN sein. Tippe auf Testdruck, wähle oben im Druckfenster deinen Drucker und das Papier. Android merkt sich den Drucker normalerweise. Bei jedem Druck öffnet sich dieses Fenster zum Bestätigen.</p>
+      <div class="acts"><button id="pTest">Testdruck</button></div>
+    </div>
+    <h3>Cloud</h3>
+    <div class="opt"><span>Fotos automatisch hochladen</span><div class="seg" id="oCloud"></div></div>
+    <div id="cBox">
+      <label for="cUrl">Adresse der Cloud</label><input id="cUrl" type="url" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="https://…/api/fotobox">
+      <label for="cKey">Zugangscode der Fotobox</label><input id="cKey" type="password" autocapitalize="off" autocomplete="off" spellcheck="false">
+      <div class="opt"><span>Größe</span><div class="seg" id="oSize"></div></div>
+      <p id="cInfo" role="status"></p>
+      <div class="acts"><button id="cTest">Verbindung prüfen</button><button id="cDrop" hidden>Wartende verwerfen</button></div>
+    </div>
   </section>
   <div class="row"><button class="link" id="sOff">Zur Startseite</button><button class="link" id="sClose">Schließen</button></div>
 </dialog>
 
+<div id="paper" aria-hidden="true"></div>
 <dialog id="gDlg" aria-labelledby="gH">
   <h2 id="gH">Galerie</h2>
-  <div id="gBig" hidden><img alt="Foto in groß"><div class="acts"><button id="gShare">Teilen</button><button id="gLoad">Herunterladen</button><button id="gBack">Alle Fotos</button></div></div>
+  <div id="gBig" hidden><img alt="Foto in groß"><div class="acts"><button id="gPrint">Drucken</button><button id="gShare">Teilen</button><button id="gLoad">Herunterladen</button><button id="gBack">Alle Fotos</button></div><div id="gAsk" hidden style="margin-top:12px"><p>Wie viele Ausdrucke?</p><div class="copies" id="gCopies"></div></div></div>
   <div id="gGrid"></div>
   <div class="row"><span></span><button class="link" id="gClose">Schließen</button></div>
 </dialog>
@@ -1595,7 +1632,7 @@ const tally = {
 };
 
 /* Einstellungen der Anzeige merken */
-const prefs = { grid: false, level: false, zero: 0, peak: 0, mode: 'stream', hist: true, zebra: false, falsec: 0, lut: 0, quick: [0x60, 0x78], count: 3, timer: 0, show: 8, mirror: true, save: 'download' };
+const prefs = { grid: false, level: false, zero: 0, peak: 0, mode: 'stream', hist: true, zebra: false, falsec: 0, lut: 0, quick: [0x60, 0x78], count: 3, timer: 0, show: 8, mirror: true, save: 'download', print: false, copies: 4, cloud: false, small: false };
 try { Object.assign(prefs, JSON.parse(localStorage.getItem('anzeige'))); } catch {}
 const savePrefs = () => { try { localStorage.setItem('anzeige', JSON.stringify(prefs)); } catch {} };
 const mode = () => prefs.mode, pro = () => mode() === 'video' || mode() === 'photo';   // pro = Bild mit Histogramm und Werten am Rand
@@ -2352,7 +2389,7 @@ function showMode() {
   document.querySelectorAll('.mode').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === mode()));
   $('toMode').textContent = MODES[mode()][0]; $('shoot').setAttribute('aria-label', mode() === 'video' ? 'Aufnahme starten oder stoppen' : 'Foto auslösen'); $('shoot2').setAttribute('aria-label', $('shoot').getAttribute('aria-label'));
   $('sBox').hidden = mode() !== 'booth'; $('sOff').hidden = !running || home;
-  $('sSum').textContent = `${prefs.count ? `Countdown ${prefs.count} s` : 'Ohne Countdown'}, speichert in ${{ download: 'Downloads', folder: 'deinen Ordner', app: 'der App' }[prefs.save]}`;
+  $('sSum').textContent = `${prefs.count ? `Countdown ${prefs.count} s` : 'Ohne Countdown'}, speichert in ${{ download: 'Downloads', folder: 'deinen Ordner', app: 'der App' }[prefs.save]}${prefs.print ? ', Drucken an' : ''}${prefs.cloud ? ', Cloud an' : ''}`;
 }
 function setMode(k) {
   if (k === mode()) return;
@@ -2525,6 +2562,7 @@ async function saveOut(blob, name, ask = false) {
 async function keepPhoto(blob) {
   const d = new Date(), p = n => String(n).padStart(2, '0');
   const name = `Fotobox_${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}-${p(d.getMinutes())}-${p(d.getSeconds())}.jpg`;
+  if (prefs.cloud) cloud.add(d.getTime(), name, blob);
   const out = await saveOut(blob, name);
   let view = blob;
   try {
@@ -2538,15 +2576,104 @@ async function keepPhoto(blob) {
   return rec;
 }
 
+/* ---------- Drucken über das Druckfenster von Android ----------
+   Eine Seite je Ausdruck. Das Foto liegt quer und hochkant bereit, damit es das Papier füllt, egal wie der Drucker es einzieht. */
+let paperUrls = [];
+async function printPhoto(blob, n) {
+  const b = await createImageBitmap(blob), f = Math.min(1, 3000 / Math.max(b.width, b.height)), w = Math.round(b.width * f), h = Math.round(b.height * f);
+  const make = turn => { const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = turn ? h : w; c.height = turn ? w : h; if (turn) { g.translate(h, 0); g.rotate(Math.PI / 2); } g.drawImage(b, 0, 0, w, h); return new Promise((ok, no) => c.toBlob(x => x ? ok(x) : no(new Error('Druckbild')), 'image/jpeg', .92)); };
+  const imgs = [await make(false), await make(true)]; b.close();
+  paperUrls.forEach(URL.revokeObjectURL); paperUrls = imgs.map(x => URL.createObjectURL(x));
+  const wide = w >= h, one = () => { const d = document.createElement('div'); d.append(...paperUrls.map((u, i) => { const m = new Image(); m.src = u; m.className = (wide === !i ? 'l' : 'p'); return m; })); return d; };
+  $('paper').replaceChildren(...Array.from({ length: n }, one)); await Promise.all([...$('paper').querySelectorAll('img')].map(m => m.decode().catch(() => {})));
+  log('Drucken:', n, w + 'x' + h); print();
+}
+function copyButtons(box, pick, no) {
+  const mk = (t, n, cls) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; if (cls) b.className = cls; if (n) b.setAttribute('aria-label', n === 1 ? 'Einmal drucken' : n + '-mal drucken'); b.onclick = e => { e.stopPropagation(); pick(n); }; return b; };
+  $(box).replaceChildren(...(no ? [mk('Nein', 0, 'no')] : []), ...Array.from({ length: prefs.copies }, (_, i) => mk(i + 1 + '×', i + 1)));
+}
+$('pTest').onclick = async () => {
+  const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = 1800; c.height = 1200;
+  g.fillStyle = '#fff'; g.fillRect(0, 0, 1800, 1200); ['#e5383b', '#f3a712', '#2a9d5c', '#2563c9', '#222'].forEach((f, i) => { g.fillStyle = f; g.fillRect(200 + i * 280, 700, 280, 260); });
+  g.fillStyle = '#111'; g.textAlign = 'center'; g.font = '700 130px sans-serif'; g.fillText('Fotobox', 900, 380); g.font = '60px sans-serif'; g.fillText('Der Drucker funktioniert', 900, 520);
+  await printPhoto(await new Promise(ok => c.toBlob(ok, 'image/jpeg', .95)), 1);
+};
+
+/* ---------- Cloud ----------
+   Warteschlange im Gerätespeicher: Ohne Internet bleiben die Fotos liegen und gehen später hoch.
+   PUT <Adresse>/<Dateiname> mit „Authorization: Bearer <Code>“; ein doppelt gesendetes Foto überschreibt nur sich selbst. */
+const cloud = {
+  busy: false, wait: 0, error: '', note: '', timer: 0, conf: { url: '', key: '', dev: '' },
+  keys() { return store.run('meta', 'readonly', s => s.getAllKeys(IDBKeyRange.bound('cloud:', 'cloud;'))).catch(() => []); },
+  async add(id, name, blob) {
+    this.note = '';
+    try {
+      if (prefs.small) blob = await this.shrink(blob).catch(() => blob);
+      await store.run('meta', 'readwrite', s => s.put({ name: name.replace('.jpg', `_${this.conf.dev}${id % 1000}.jpg`), blob }, 'cloud:' + id));
+    } catch (e) { log('Cloud merken:', e.message); this.error = 'Der Speicher am Handy ist voll, ein Foto wurde nicht hochgeladen.'; }
+    this.wait = 0; this.pump();
+  },
+  async shrink(blob) {
+    const b = await createImageBitmap(blob), f = Math.min(1, 2560 / Math.max(b.width, b.height)), c = document.createElement('canvas');
+    c.width = b.width * f; c.height = b.height * f; c.getContext('2d').drawImage(b, 0, 0, c.width, c.height); b.close();
+    return new Promise((ok, no) => c.toBlob(x => x ? ok(x) : no(new Error('klein')), 'image/jpeg', .88));
+  },
+  ask(path, o, ms) { return fetch(this.conf.url + path, { ...o, headers: { ...o.headers, Authorization: 'Bearer ' + this.conf.key }, signal: AbortSignal.timeout(ms), credentials: 'omit', cache: 'no-store' }); },
+  why(status) { return status === 401 || status === 403 ? 'Der Zugangscode stimmt nicht.' : status === 404 || status === 405 ? 'Unter dieser Adresse nimmt niemand Fotos an.' : status === 413 ? 'Das Foto ist der Cloud zu groß. Stell die Größe auf „Klein“.' : status === 507 ? 'Der Speicher der Cloud ist voll.' : `Die Cloud meldet einen Fehler (${status}).`; },
+  async pump() {
+    clearTimeout(this.timer); if (this.busy || !prefs.cloud || !this.conf.url || !this.conf.key) { this.tell(); return; }
+    this.busy = true;
+    try {
+      for (let k; prefs.cloud && (k = (await this.keys())[0]);) {
+        const f = await store.run('meta', 'readonly', s => s.get(k)); let r;
+        try { r = await this.ask('/' + encodeURIComponent(f.name), { method: 'PUT', headers: { 'Content-Type': 'image/jpeg' }, body: f.blob }, 120000); } catch (e) { log('Cloud:', e.name, e.message); throw new UserError('Gerade keine Verbindung zur Cloud.'); }
+        if (!r.ok) { log('Cloud:', r.status); throw new UserError(this.why(r.status)); }
+        await store.run('meta', 'readwrite', s => s.delete(k)); this.error = ''; this.wait = 0; this.sent = (this.sent || 0) + 1; log('Hochgeladen:', f.name, f.blob.size); this.tell();
+      }
+    } catch (e) {
+      this.error = e instanceof UserError ? e.message : 'Hochladen hat nicht geklappt.'; if (!(e instanceof UserError)) log('Cloud:', e.message);
+      this.wait = Math.min(300, this.wait * 2 || 10); this.timer = setTimeout(() => this.pump(), this.wait * 1000);
+    }
+    this.busy = false; this.tell();
+  },
+  async tell() {
+    const n = (await this.keys()).length, fotos = k => k === 1 ? '1 Foto' : k + ' Fotos'; $('cDrop').hidden = !n; if (!n || Date.now() - this.dropAt > 5000) $('cDrop').textContent = 'Wartende verwerfen';
+    $('cInfo').textContent = [!this.conf.url || !this.conf.key ? 'Trage Adresse und Zugangscode aus deiner Kundengalerie ein. Bis dahin warten die Fotos hier.' : '', this.note || this.error, n ? `${fotos(n)} ${n === 1 ? 'wartet' : 'warten'} aufs Hochladen.` : this.sent ? `${fotos(this.sent)} hochgeladen, nichts offen.` : ''].filter(Boolean).join('\n');
+  }
+};
+try { Object.assign(cloud.conf, JSON.parse(localStorage.getItem('cloud'))); } catch {}
+cloud.conf.dev ||= Math.random().toString(36).slice(2, 6);
+function saveCloud() {
+  let u = $('cUrl').value.trim().replace(/\/+$/, ''); if (u && !/^https?:\/\//i.test(u)) u = 'https://' + u;
+  try { const x = new URL(u); if (x.protocol !== 'https:' && !/^(localhost|127\.0\.0\.1)$/.test(x.hostname)) u = u.replace(/^http:/i, 'https:'); } catch { if (u) { $('cInfo').textContent = 'Diese Adresse ist nicht gültig.'; return false; } }
+  cloud.conf.url = u; cloud.conf.key = $('cKey').value.trim(); $('cUrl').value = u; cloud.error = cloud.note = ''; cloud.wait = 0;
+  try { localStorage.setItem('cloud', JSON.stringify(cloud.conf)); } catch {} return true;
+}
+$('cUrl').onchange = $('cKey').onchange = () => { if (saveCloud()) cloud.pump(); };
+$('cTest').onclick = async () => {
+  if (!saveCloud()) return; if (!cloud.conf.url || !cloud.conf.key) { cloud.tell(); return; }
+  const say = t => { cloud.note = t; return cloud.tell(); }; say('Prüfe …');
+  try {
+    const r = await cloud.ask('', { method: 'GET' }, 15000), j = r.ok ? await r.json().catch(() => null) : null;
+    if (r.ok && !j?.ok) throw new UserError('Unter dieser Adresse antwortet etwas anderes als die Fotobox-Schnittstelle.');
+    say(r.ok ? `Verbunden${j.album ? ` mit „${j.album}“` : ''}. Neue Fotos gehen dorthin.` : cloud.why(r.status)); if (r.ok) cloud.pump();
+  } catch (e) { log('Cloud prüfen:', e.name, e.message); say(e instanceof UserError ? e.message : 'Keine Antwort. Stimmt die Adresse, und hat das Handy Internet? Die Cloud muss außerdem Anfragen vom Kamera-Monitor erlauben (CORS).'); }
+};
+$('cDrop').onclick = async () => {
+  if (Date.now() - (cloud.dropAt || 0) > 5000) { cloud.dropAt = Date.now(); $('cDrop').textContent = 'Wirklich nicht hochladen?'; return; }
+  for (const k of await cloud.keys()) await store.run('meta', 'readwrite', s => s.delete(k)); cloud.dropAt = 0; cloud.error = ''; cloud.tell();
+};
+addEventListener('online', () => { cloud.wait = 0; cloud.pump(); });
+
 /* ---------- Fotobox ---------- */
 const booth = {
-  state: 'idle', run: 0, url: '',
+  state: 'idle', run: 0, url: '', answer: null,
   show(state, text = '') {
     this.state = state;
     $('bIdle').hidden = state !== 'idle'; $('bCount').hidden = $('bStop').hidden = state !== 'count'; $('bText').hidden = state !== 'text'; $('bText').textContent = text;
-    $('bShow').hidden = $('bAgain').hidden = state !== 'photo'; $('bGal').hidden = $('bGear').hidden = state !== 'idle';
+    $('bShow').hidden = !['photo', 'ask'].includes(state); $('bAgain').hidden = state !== 'photo'; $('bPrint').hidden = state !== 'ask'; $('bUp').hidden = state !== 'idle' || !prefs.cloud; $('bGal').hidden = $('bGear').hidden = state !== 'idle';
   },
-  reset() { this.run++; this.show('idle'); if (this.url) { URL.revokeObjectURL(this.url); this.url = ''; } $('booth').classList.remove('flash'); },
+  reset() { this.run++; this.answer?.(0); this.show('idle'); if (this.url) { URL.revokeObjectURL(this.url); this.url = ''; } $('booth').classList.remove('flash'); },
   async count() { try { const n = (await store.all()).length; $('bGal').textContent = n ? `Galerie (${n})` : 'Galerie'; } catch {} },
   tap() {
     /* Ein Doppeltipp beim Start soll nicht gleich wieder abbrechen */
@@ -2568,9 +2695,14 @@ const booth = {
       const { blob } = await shot; if (!on()) { await keepPhoto(blob); return; }
       $('booth').classList.add('flash');
       this.url = URL.createObjectURL(blob); $('bShow').src = this.url; await $('bShow').decode().catch(() => {});
-      this.show('photo');
       const saved = keepPhoto(blob).then(() => this.count());
-      await sleep(prefs.show * 1000); await saved;
+      if (prefs.print) {
+        /* Ohne Antwort geht es nach 25 Sekunden weiter, damit die Box nicht stehen bleibt */
+        this.show('ask');
+        const n = await new Promise(ok => { this.answer = ok; copyButtons('bCopies', ok, true); setTimeout(() => ok(0), 25000); }); this.answer = null;
+        if (on() && n) { this.show('text', 'Druck wird vorbereitet …'); await printPhoto(blob, n); await sleep(1500); }
+      } else { this.show('photo'); await sleep(prefs.show * 1000); }
+      await saved;
       if (on()) this.reset();
     } catch (e) {
       log('Fotobox:', e.message); if (!on()) return;
@@ -2608,6 +2740,10 @@ async function showBoothSettings() {
   const canFolder = 'showDirectoryPicker' in window;
   seg('oSave', 'save', [...(canFolder ? [['folder', 'Ordner']] : []), ['download', 'Downloads'], ['app', 'Nur App']]);
   $('sFolder').hidden = prefs.save !== 'folder';
+  seg('oPrint', 'print', [[true, 'An'], [false, 'Aus']]); seg('oMax', 'copies', [1, 2, 3, 4].map(n => [n, n + '×'])); $('pBox').hidden = !prefs.print;
+  seg('oCloud', 'cloud', [[true, 'An'], [false, 'Aus']], () => cloud.pump()); seg('oSize', 'small', [[false, 'Original'], [true, 'Klein']]); $('cBox').hidden = !prefs.cloud;
+  if (document.activeElement !== $('cUrl') && document.activeElement !== $('cKey')) { $('cUrl').value = cloud.conf.url; $('cKey').value = cloud.conf.key; }
+  if (booth.state === 'idle') booth.show('idle'); cloud.note = ''; cloud.tell();
   const h = prefs.save === 'folder' ? await store.folder() : null, ready = h && await folderReady(false).catch(() => null);
   $('sFolder').textContent = !h ? 'Ordner wählen' : ready ? 'Anderen Ordner wählen' : 'Zugriff erlauben';
   $('sInfo').textContent = prefs.save === 'download' ? (canFolder ? 'Chrome meldet jeden Download einzeln. Ohne Meldungen geht es mit „Ordner“.' : 'Chrome meldet jeden Download einzeln.') + ' Fragt Chrome beim zweiten Foto, ob mehrere Dateien geladen werden dürfen: zulassen.'
@@ -2651,11 +2787,12 @@ async function openGallery() {
   if (!$('gDlg').open) $('gDlg').showModal();
 }
 function big(f, u) {
-  shown = f; $('gBig').hidden = !f; $('gGrid').hidden = !!f; if (f) $('gBig').querySelector('img').src = u;
+  shown = f; $('gAsk').hidden = true; $('gPrint').hidden = !prefs.print; $('gBig').hidden = !f; $('gGrid').hidden = !!f; if (f) $('gBig').querySelector('img').src = u;
   $('gShare').hidden = !f || !navigator.canShare?.({ files: [new File([f.view], f.name, { type: 'image/jpeg' })] });
 }
 $('bGal').onclick = $('sGal').onclick = openGallery;
 $('gClose').onclick = () => $('gDlg').close(); $('gBack').onclick = () => big(null);
+$('gPrint').onclick = () => { $('gAsk').hidden = false; copyButtons('gCopies', n => { $('gAsk').hidden = true; printPhoto(shown.full ?? shown.view, n).catch(e => log('Drucken:', e.message)); }); $('gAsk').scrollIntoView({ block: 'nearest' }); };
 $('gLoad').onclick = () => offer(shown.full ?? shown.view, shown.name);
 $('gShare').onclick = () => navigator.share({ files: [new File([shown.full ?? shown.view], shown.name, { type: 'image/jpeg' })] }).catch(() => {});
 
@@ -2686,7 +2823,7 @@ for (const t of ['touchend', 'touchcancel']) addEventListener(t, () => {
   go ? refresh() : pullShow(0);
 });
 
-booth.show('idle'); showMode(); showHome(); showPeak();
+booth.show('idle'); cloud.pump(); showMode(); showHome(); showPeak();
 if (prefs.lut === 1) showLut();
 openLink();
 const lutsReady = (async () => {
