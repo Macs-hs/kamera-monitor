@@ -188,11 +188,25 @@ body[data-pro] #bar{grid-template-columns:repeat(5,1fr)}
 #bGal{left:20px;padding:0 20px;font-size:17px}#bGear{right:20px;display:grid;place-items:center}
 #bGear svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round}
 #bGear.hold{background:#fff;color:#111;transition:background 1s,color 1s}
-#bPrint{position:relative;z-index:1;align-self:end;margin-bottom:5vh;padding:14px 18px 18px;border-radius:24px;background:#000c;max-width:calc(100% - 24px)}
-#bPrint b{display:block;font-size:clamp(20px,4.5vmin,36px);margin-bottom:10px}
+#bPrint{position:relative;z-index:1;align-self:end;margin-bottom:4vh;padding:14px 18px 18px;border-radius:24px;background:#000d;max-width:calc(100% - 24px);max-height:calc(100% - 24px);overflow:auto;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:14px 28px}
+#bPrint[hidden]{display:none}#bPrint b{display:block;font-size:clamp(20px,4.5vmin,36px);margin-bottom:10px}
+#bPrint .no{min-height:64px;padding:0 24px;border-radius:16px;background:#444;color:#fff;font-size:20px;font-weight:700}
+#bQr{max-width:360px}#bQr canvas,#gQrBox canvas{display:block;width:clamp(150px,44vmin,340px);height:auto;margin:0 auto;border-radius:12px;image-rendering:pixelated;background:#fff}
+#gQrBox{text-align:center;margin-top:12px}
+/* Mit QR-Code steht das Foto neben (quer) oder über (hochkant) den Knöpfen und bleibt ganz sichtbar */
+#booth.side #bAsk{width:100%;max-width:340px}
+#booth.side #bPrint{position:absolute;align-self:stretch;margin:0;border-radius:0;background:#15181a;flex-direction:column;flex-wrap:nowrap;justify-content:safe center;gap:12px;padding:12px;max-width:none;max-height:none}
+#booth.side #bPrint b{font-size:clamp(17px,4vmin,30px);margin-bottom:8px}#booth.side .no{min-height:48px;flex:none}
+@media (orientation:landscape){
+  #booth.side #bPrint{top:0;right:0;bottom:0;width:clamp(230px,30vw,420px)}#booth.side #bShow{width:calc(100% - clamp(230px,30vw,420px))}
+  #booth.side #bQr canvas{width:min(100%,38vh)}#booth.side.both #bQr canvas{width:min(100%,34vh)}
+  #booth.side .copies{flex-wrap:nowrap;gap:6px}#booth.side .copies button{min-width:0;min-height:48px;flex:1;padding:0 4px;font-size:20px}
+}
+@media (orientation:portrait){#booth.side #bPrint{left:0;right:0;bottom:0;top:44%}#booth.side #bShow{height:44%}#booth.side #bQr canvas{width:min(60vw,26vh)}}
 .copies{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
 .copies button{min-width:64px;min-height:64px;padding:0 20px;border-radius:16px;background:#fff;color:#111;font-size:26px;font-weight:700}.copies .no{background:#444;color:#fff;font-size:20px}
 #bUp{position:absolute;top:16px;left:50%;transform:translateX(-50%);padding:5px 14px;border-radius:999px;background:#0009;color:#fffd;font-size:15px;white-space:nowrap}
+#bGo{position:absolute;top:12px;left:50%;transform:translateX(-50%);border-radius:999px;white-space:nowrap;min-height:48px;padding:0 20px;background:#ffd54f;color:#111;font-weight:700;font-size:17px}
 #paper{display:none}
 @page{margin:0}
 @media print{
@@ -323,8 +337,8 @@ body[data-pro] #bar{grid-template-columns:repeat(5,1fr)}
     <div id="booth">
       <span id="bIdle">Tippe für ein Foto</span><span id="bCount" hidden></span><span id="bStop" hidden>Zum Abbrechen tippen</span><span id="bText" role="status" hidden></span>
       <img id="bShow" alt="Dein Foto" hidden><button id="bAgain" hidden>Weiter</button>
-      <div id="bPrint" hidden><b>Foto ausdrucken?</b><div class="copies" id="bCopies"></div></div>
-      <span id="bUp" hidden>Fotos werden hochgeladen</span>
+      <div id="bPrint" hidden><div id="bAsk"><b>Foto ausdrucken?</b><div class="copies" id="bCopies"></div></div><div id="bQr"><b id="bQrT" role="status"></b><canvas id="bQrC" hidden></canvas></div><button class="no" id="bDone">Fertig</button></div>
+      <span id="bUp" hidden>Fotos werden hochgeladen</span><button id="bGo" hidden>Google Drive neu verbinden</button>
       <button id="bGal">Galerie</button>
       <button id="bGear" aria-label="Einstellungen: lange drücken"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button>
     </div>
@@ -405,9 +419,14 @@ body[data-pro] #bar{grid-template-columns:repeat(5,1fr)}
     <h3>Cloud</h3>
     <div class="opt"><span>Fotos automatisch hochladen</span><div class="seg" id="oCloud"></div></div>
     <div id="cBox">
-      <label for="cUrl">Adresse der Cloud</label><input id="cUrl" type="url" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="https://…/api/fotobox">
-      <label for="cKey">Zugangscode der Fotobox</label><input id="cKey" type="password" autocapitalize="off" autocomplete="off" spellcheck="false">
+      <div class="opt"><span>Wohin</span><div class="seg" id="oKind"></div></div>
+      <div id="cOwn"><label for="cUrl">Adresse der Cloud</label><input id="cUrl" type="url" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="https://…/api/fotobox">
+      <label for="cKey">Zugangscode der Fotobox</label><input id="cKey" type="password" autocapitalize="off" autocomplete="off" spellcheck="false"></div>
+      <div id="cDrive"><label for="cFolder">Ordner in Google Drive, zum Beispiel der Name der Feier</label><input id="cFolder" autocomplete="off" maxlength="80"></div>
       <div class="opt"><span>Größe</span><div class="seg" id="oSize"></div></div>
+      <div class="opt"><span>QR-Code zum Herunterladen</span><div class="seg" id="oQr"></div></div>
+      <div class="opt" id="qWhatRow"><span>Gäste bekommen</span><div class="seg" id="oWhat"></div></div>
+      <p id="qInfo2"></p>
       <p id="cInfo" role="status"></p>
       <div class="acts"><button id="cTest">Verbindung prüfen</button><button id="cDrop" hidden>Wartende verwerfen</button></div>
     </div>
@@ -418,7 +437,7 @@ body[data-pro] #bar{grid-template-columns:repeat(5,1fr)}
 <div id="paper" aria-hidden="true"></div>
 <dialog id="gDlg" aria-labelledby="gH">
   <h2 id="gH">Galerie</h2>
-  <div id="gBig" hidden><img alt="Foto in groß"><div class="acts"><button id="gPrint">Drucken</button><button id="gShare">Teilen</button><button id="gLoad">Herunterladen</button><button id="gBack">Alle Fotos</button></div><div id="gAsk" hidden style="margin-top:12px"><p>Wie viele Ausdrucke?</p><div class="copies" id="gCopies"></div></div></div>
+  <div id="gBig" hidden><img alt="Foto in groß"><div class="acts"><button id="gPrint">Drucken</button><button id="gQr">QR-Code</button><button id="gShare">Teilen</button><button id="gLoad">Herunterladen</button><button id="gBack">Alle Fotos</button></div><div id="gQrBox" hidden><canvas id="gQrC"></canvas></div><div id="gAsk" hidden style="margin-top:12px"><p>Wie viele Ausdrucke?</p><div class="copies" id="gCopies"></div></div></div>
   <div id="gGrid"></div>
   <div class="row"><span></span><button class="link" id="gClose">Schließen</button></div>
 </dialog>
@@ -1632,7 +1651,7 @@ const tally = {
 };
 
 /* Einstellungen der Anzeige merken */
-const prefs = { grid: false, level: false, zero: 0, peak: 0, mode: 'stream', hist: true, zebra: false, falsec: 0, lut: 0, quick: [0x60, 0x78], count: 3, timer: 0, show: 8, mirror: true, save: 'download', print: false, copies: 4, cloud: false, small: false };
+const prefs = { grid: false, level: false, zero: 0, peak: 0, mode: 'stream', hist: true, zebra: false, falsec: 0, lut: 0, quick: [0x60, 0x78], count: 3, timer: 0, show: 8, mirror: true, save: 'download', print: false, copies: 4, cloud: false, small: false, qr: false, album: false };
 try { Object.assign(prefs, JSON.parse(localStorage.getItem('anzeige'))); } catch {}
 const savePrefs = () => { try { localStorage.setItem('anzeige', JSON.stringify(prefs)); } catch {} };
 const mode = () => prefs.mode, pro = () => mode() === 'video' || mode() === 'photo';   // pro = Bild mit Histogramm und Werten am Rand
@@ -2389,7 +2408,7 @@ function showMode() {
   document.querySelectorAll('.mode').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === mode()));
   $('toMode').textContent = MODES[mode()][0]; $('shoot').setAttribute('aria-label', mode() === 'video' ? 'Aufnahme starten oder stoppen' : 'Foto auslösen'); $('shoot2').setAttribute('aria-label', $('shoot').getAttribute('aria-label'));
   $('sBox').hidden = mode() !== 'booth'; $('sOff').hidden = !running || home;
-  $('sSum').textContent = `${prefs.count ? `Countdown ${prefs.count} s` : 'Ohne Countdown'}, speichert in ${{ download: 'Downloads', folder: 'deinen Ordner', app: 'der App' }[prefs.save]}${prefs.print ? ', Drucken an' : ''}${prefs.cloud ? ', Cloud an' : ''}`;
+  $('sSum').textContent = `${prefs.count ? `Countdown ${prefs.count} s` : 'Ohne Countdown'}, speichert in ${{ download: 'Downloads', folder: 'deinen Ordner', app: 'der App' }[prefs.save]}${prefs.print ? ', Drucken an' : ''}${prefs.cloud ? ', Cloud an' : ''}${prefs.cloud && prefs.qr ? ', QR-Code an' : ''}`;
 }
 function setMode(k) {
   if (k === mode()) return;
@@ -2559,8 +2578,8 @@ async function saveOut(blob, name, ask = false) {
     await w.write(blob); await w.close(); return true;
   } catch (e) { log('Ordner:', e.name, e.message); return false; }
 }
-async function keepPhoto(blob) {
-  const d = new Date(), p = n => String(n).padStart(2, '0');
+async function keepPhoto(blob, id = Date.now()) {
+  const d = new Date(id), p = n => String(n).padStart(2, '0');
   const name = `Fotobox_${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}-${p(d.getMinutes())}-${p(d.getSeconds())}.jpg`;
   if (prefs.cloud) cloud.add(d.getTime(), name, blob);
   const out = await saveOut(blob, name);
@@ -2570,8 +2589,8 @@ async function keepPhoto(blob) {
     c.width = b.width * f; c.height = b.height * f; c.getContext('2d').drawImage(b, 0, 0, c.width, c.height); b.close();
     view = await new Promise(r => c.toBlob(r, 'image/jpeg', .85)) || blob;
   } catch (e) { log('Vorschau:', e.message); }
-  const rec = { id: d.getTime(), name, view, full: out ? null : blob };
-  try { await store.put(rec); }
+  const rec = { id: d.getTime(), name, view, full: out ? null : blob, link: cloud.links.get(d.getTime()) || '' };
+  try { await store.put(rec); const l = cloud.links.get(rec.id); if (l && !rec.link) await store.put({ ...rec, link: l }); }
   catch (e) { log('Speicher:', e.name, e.message); if (!out) offer(blob, name); }      // Speicher voll: wenigstens herunterladen
   return rec;
 }
@@ -2618,27 +2637,44 @@ const cloud = {
     c.width = b.width * f; c.height = b.height * f; c.getContext('2d').drawImage(b, 0, 0, c.width, c.height); b.close();
     return new Promise((ok, no) => c.toBlob(x => x ? ok(x) : no(new Error('klein')), 'image/jpeg', .88));
   },
+  /* Links der hochgeladenen Fotos, für den QR-Code */
+  links: new Map(), onlink: null, onfail: null,
+  get drive() { return this.conf.kind === 'drive'; },
+  ready() { return this.drive ? gdrive.ok() : !!this.conf.url && !!this.conf.key; },
+  async linked(id, url) {
+    if (!/^https:\/\/|^http:\/\/(localhost|127\.0\.0\.1)[:/]/.test(url || '')) url = '';
+    this.links.set(id, url); this.onlink?.(id, url);
+    if (url) try { const f = await store.run('fotos', 'readonly', s => s.get(id)); if (f) await store.put({ ...f, link: url }); } catch (e) { log('Link merken:', e.message); }
+  },
+  async send(f, k) {
+    if (this.drive) return gdrive.send(f, k);
+    let r; try { r = await this.ask('/' + encodeURIComponent(f.name), { method: 'PUT', headers: { 'Content-Type': 'image/jpeg' }, body: f.blob }, 120000); } catch (e) { log('Cloud:', e.name, e.message); throw new UserError('Gerade keine Verbindung zur Cloud.'); }
+    if (!r.ok) { log('Cloud:', r.status); throw new UserError(this.why(r.status)); }
+    const url = (await r.json().catch(() => null))?.url; if (!url && prefs.qr && !prefs.album) this.nolink = true; else this.nolink = false; return url;
+  },
   ask(path, o, ms) { return fetch(this.conf.url + path, { ...o, headers: { ...o.headers, Authorization: 'Bearer ' + this.conf.key }, signal: AbortSignal.timeout(ms), credentials: 'omit', cache: 'no-store' }); },
   why(status) { return status === 401 || status === 403 ? 'Der Zugangscode stimmt nicht.' : status === 404 || status === 405 ? 'Unter dieser Adresse nimmt niemand Fotos an.' : status === 413 ? 'Das Foto ist der Cloud zu groß. Stell die Größe auf „Klein“.' : status === 507 ? 'Der Speicher der Cloud ist voll.' : `Die Cloud meldet einen Fehler (${status}).`; },
   async pump() {
-    clearTimeout(this.timer); if (this.busy || !prefs.cloud || !this.conf.url || !this.conf.key) { this.tell(); return; }
+    clearTimeout(this.timer); if (this.busy || !prefs.cloud || !this.ready()) { if (!this.busy && prefs.cloud) this.onfail?.(); this.tell(); return; }
     this.busy = true;
     try {
-      for (let k; prefs.cloud && (k = (await this.keys())[0]);) {
-        const f = await store.run('meta', 'readonly', s => s.get(k)); let r;
-        try { r = await this.ask('/' + encodeURIComponent(f.name), { method: 'PUT', headers: { 'Content-Type': 'image/jpeg' }, body: f.blob }, 120000); } catch (e) { log('Cloud:', e.name, e.message); throw new UserError('Gerade keine Verbindung zur Cloud.'); }
-        if (!r.ok) { log('Cloud:', r.status); throw new UserError(this.why(r.status)); }
-        await store.run('meta', 'readwrite', s => s.delete(k)); this.error = ''; this.wait = 0; this.sent = (this.sent || 0) + 1; log('Hochgeladen:', f.name, f.blob.size); this.tell();
+      /* Neuestes zuerst, denn darauf wartet vielleicht gerade jemand */
+      for (let k; prefs.cloud && this.ready() && (k = (await this.keys()).at(-1));) {
+        const f = await store.run('meta', 'readonly', s => s.get(k)), url = await this.send(f, k);
+        await store.run('meta', 'readwrite', s => s.delete(k)); this.error = ''; this.wait = 0; this.sent = (this.sent || 0) + 1; log('Hochgeladen:', f.name, f.blob.size);
+        await this.linked(+k.slice(6), url); this.tell();
       }
     } catch (e) {
       this.error = e instanceof UserError ? e.message : 'Hochladen hat nicht geklappt.'; if (!(e instanceof UserError)) log('Cloud:', e.message);
-      this.wait = Math.min(300, this.wait * 2 || 10); this.timer = setTimeout(() => this.pump(), this.wait * 1000);
+      this.wait = Math.min(300, this.wait * 2 || 10); this.timer = setTimeout(() => this.pump(), this.wait * 1000); this.onfail?.();
     }
     this.busy = false; this.tell();
   },
   async tell() {
     const n = (await this.keys()).length, fotos = k => k === 1 ? '1 Foto' : k + ' Fotos'; $('cDrop').hidden = !n; if (!n || Date.now() - this.dropAt > 5000) $('cDrop').textContent = 'Wartende verwerfen';
-    $('cInfo').textContent = [!this.conf.url || !this.conf.key ? 'Trage Adresse und Zugangscode aus deiner Kundengalerie ein. Bis dahin warten die Fotos hier.' : '', this.note || this.error, n ? `${fotos(n)} ${n === 1 ? 'wartet' : 'warten'} aufs Hochladen.` : this.sent ? `${fotos(this.sent)} hochgeladen, nichts offen.` : ''].filter(Boolean).join('\n');
+    $('cTest').textContent = !this.drive ? 'Verbindung prüfen' : gdrive.ok() ? 'Neu verbinden' : 'Mit Google verbinden';
+    $('bGo').hidden = booth.state !== 'idle' || !prefs.cloud || !this.drive || gdrive.left() > 3e5; $('bUp').hidden = booth.state !== 'idle' || !prefs.cloud || !$('bGo').hidden;
+    $('cInfo').textContent = [this.drive ? gdrive.state() : !this.ready() ? 'Trage Adresse und Zugangscode aus deiner Kundengalerie ein. Bis dahin warten die Fotos hier.' : '', this.note || this.error, this.nolink ? 'Deine Cloud schickt noch keinen Download-Link zurück. Ohne den gibt es keinen QR-Code.' : '', n ? `${fotos(n)} ${n === 1 ? 'wartet' : 'warten'} aufs Hochladen.` : this.sent ? `${fotos(this.sent)} hochgeladen, nichts offen.` : ''].filter(Boolean).join('\n');
   }
 };
 try { Object.assign(cloud.conf, JSON.parse(localStorage.getItem('cloud'))); } catch {}
@@ -2646,17 +2682,20 @@ cloud.conf.dev ||= Math.random().toString(36).slice(2, 6);
 function saveCloud() {
   let u = $('cUrl').value.trim().replace(/\/+$/, ''); if (u && !/^https?:\/\//i.test(u)) u = 'https://' + u;
   try { const x = new URL(u); if (x.protocol !== 'https:' && !/^(localhost|127\.0\.0\.1)$/.test(x.hostname)) u = u.replace(/^http:/i, 'https:'); } catch { if (u) { $('cInfo').textContent = 'Diese Adresse ist nicht gültig.'; return false; } }
-  cloud.conf.url = u; cloud.conf.key = $('cKey').value.trim(); $('cUrl').value = u; cloud.error = cloud.note = ''; cloud.wait = 0;
-  try { localStorage.setItem('cloud', JSON.stringify(cloud.conf)); } catch {} return true;
+  if (u !== cloud.conf.url || $('cKey').value.trim() !== cloud.conf.key) cloud.conf.album = '';
+  cloud.conf.folder = $('cFolder').value.trim() || 'Fotobox'; cloud.conf.url = u; cloud.conf.key = $('cKey').value.trim(); $('cUrl').value = u; cloud.error = cloud.note = ''; cloud.wait = 0;
+  keepConf(); return true;
 }
-$('cUrl').onchange = $('cKey').onchange = () => { if (saveCloud()) cloud.pump(); };
+function keepConf() { try { localStorage.setItem('cloud', JSON.stringify(cloud.conf)); } catch {} }
+$('cUrl').onchange = $('cKey').onchange = $('cFolder').onchange = () => { if (saveCloud()) cloud.pump(); };
 $('cTest').onclick = async () => {
-  if (!saveCloud()) return; if (!cloud.conf.url || !cloud.conf.key) { cloud.tell(); return; }
+  if (cloud.drive) { saveCloud(); gdrive.connect(); return; }
+  if (!saveCloud()) return; if (!cloud.ready()) { cloud.tell(); return; }
   const say = t => { cloud.note = t; return cloud.tell(); }; say('Prüfe …');
   try {
     const r = await cloud.ask('', { method: 'GET' }, 15000), j = r.ok ? await r.json().catch(() => null) : null;
     if (r.ok && !j?.ok) throw new UserError('Unter dieser Adresse antwortet etwas anderes als die Fotobox-Schnittstelle.');
-    say(r.ok ? `Verbunden${j.album ? ` mit „${j.album}“` : ''}. Neue Fotos gehen dorthin.` : cloud.why(r.status)); if (r.ok) cloud.pump();
+    say(r.ok ? `Verbunden${j.album ? ` mit „${j.album}“` : ''}. Neue Fotos gehen dorthin.` : cloud.why(r.status)); if (r.ok) { cloud.conf.album = j.album_url || ''; keepConf(); showBoothSettings(true); cloud.pump(); }
   } catch (e) { log('Cloud prüfen:', e.name, e.message); say(e instanceof UserError ? e.message : 'Keine Antwort. Stimmt die Adresse, und hat das Handy Internet? Die Cloud muss außerdem Anfragen vom Kamera-Monitor erlauben (CORS).'); }
 };
 $('cDrop').onclick = async () => {
@@ -2664,6 +2703,78 @@ $('cDrop').onclick = async () => {
   for (const k of await cloud.keys()) await store.run('meta', 'readwrite', s => s.delete(k)); cloud.dropAt = 0; cloud.error = ''; cloud.tell();
 };
 addEventListener('online', () => { cloud.wait = 0; cloud.pump(); });
+setInterval(() => { if (prefs.cloud && cloud.drive) cloud.tell(); }, 30000);
+
+/* Google Drive. Die App darf nur Dateien sehen, die sie selbst angelegt hat (drive.file).
+   Google erlaubt reinen Webseiten nur Zugänge für eine Stunde, danach genügt ein Tipp zum Erneuern. */
+const gdrive = {
+  id: '174190956111-b48ap82cmnvfglrev8h60r8qoh5h5kc6.apps.googleusercontent.com', pass: null, ids: [], shared: new Set(),
+  left() { return this.pass ? this.pass.exp - Date.now() : 0; },
+  ok() { return this.left() > 0; },
+  state() { return this.ok() ? `Verbunden${this.pass.mail ? ' als ' + this.pass.mail : ''}, noch ${Math.max(1, Math.round(this.left() / 60000))} Minuten. Danach einmal neu verbinden, das zeigt die Fotobox von selbst an.` : cloud.conf.mail ? 'Die Anmeldung bei Google ist abgelaufen. Bis zum Neuverbinden warten die Fotos hier.' : 'Noch nicht verbunden. Bis dahin warten die Fotos hier.'; },
+  keep() { try { this.pass ? localStorage.setItem('gpass', JSON.stringify(this.pass)) : localStorage.removeItem('gpass'); } catch {} },
+  load() { return this.lib ??= new Promise((ok, no) => { if (window.google?.accounts?.oauth2) return ok(); const x = document.createElement('script'); x.src = 'https://accounts.google.com/gsi/client'; x.onload = ok; x.onerror = () => { this.lib = null; no(new Error('gsi')); }; document.head.append(x); }); },
+  async connect() {
+    const say = t => { cloud.note = t; cloud.tell(); if (!$('sDlg').open) hint(t, 4000); };
+    try { await this.load(); } catch { say('Google ist gerade nicht erreichbar. Prüfe das Internet.'); return; }
+    const old = cloud.conf.mail;
+    google.accounts.oauth2.initTokenClient({
+      client_id: this.id, scope: 'https://www.googleapis.com/auth/drive.file',
+      callback: async r => {
+        if (r.error || !r.access_token) { log('Google:', r.error); say('Google hat die Verbindung abgelehnt.'); return; }
+        if (!google.accounts.oauth2.hasGrantedAllScopes(r, 'https://www.googleapis.com/auth/drive.file')) { say('Bitte im Google-Fenster den Haken für Google Drive setzen.'); return; }
+        this.pass = { t: r.access_token, exp: Date.now() + (r.expires_in - 60) * 1000, mail: '' };
+        try { this.pass.mail = (await (await this.call('drive/v3/about?fields=user(emailAddress)')).json()).user.emailAddress; } catch (e) { log('Google-Konto:', e.message); }
+        if (this.pass) { if (this.pass.mail !== cloud.conf.mail) { cloud.conf.folders = {}; this.shared.clear(); this.ids = []; } cloud.conf.mail = this.pass.mail; }
+        keepConf(); this.keep(); cloud.note = cloud.error = ''; cloud.wait = 0; showBoothSettings(true); cloud.pump(); this.album();
+      },
+      error_callback: e => { log('Google:', e?.type); say(e?.type === 'popup_failed_to_open' ? 'Das Google-Fenster wurde blockiert. Erlaube Pop-ups für diese Seite.' : 'Anmeldung abgebrochen.'); }
+    }).requestAccessToken(old ? { prompt: '', login_hint: old } : { prompt: 'select_account' });
+  },
+  async call(path, o = {}, ms = 30000) {
+    let r; try { r = await fetch(/^https:/.test(path) ? path : 'https://www.googleapis.com/' + path, { ...o, headers: { ...o.headers, Authorization: 'Bearer ' + this.pass?.t }, signal: AbortSignal.timeout(ms) }); } catch (e) { log('Drive:', e.name, e.message); throw new UserError('Gerade keine Verbindung zu Google Drive.'); }
+    if (r.ok || r.status === 409) return r;
+    const t = await r.text().catch(() => ''); log('Drive:', r.status, t.slice(0, 200).replace(/\s+/g, ' '));
+    if (r.status === 401) { this.pass = null; this.keep(); throw new UserError('Die Anmeldung bei Google ist abgelaufen.'); }
+    if (/storageQuota/i.test(t)) throw new UserError('Dein Google Drive ist voll.');
+    const e = new UserError(r.status === 404 ? 'Der Ordner in Google Drive fehlt, er wird neu angelegt.' : `Google Drive meldet einen Fehler (${r.status}).`); e.status = r.status; throw e;
+  },
+  json(o) { return { method: 'POST', headers: { 'Content-Type': 'application/json; charset=UTF-8' }, body: JSON.stringify(o) }; },
+  async folder() {
+    const name = cloud.conf.folder || 'Fotobox', all = cloud.conf.folders ??= {}; if (all[name]) return all[name];
+    const kind = 'application/vnd.google-apps.folder', q = `name = '${name.replace(/[\\']/g, '\\$&')}' and mimeType = '${kind}' and trashed = false`;
+    const l = (await (await this.call('drive/v3/files?' + new URLSearchParams({ q, fields: 'files(id)', pageSize: 1 }))).json()).files;
+    all[name] = l?.[0]?.id || (await (await this.call('drive/v3/files?fields=id', this.json({ name, mimeType: kind }))).json()).id; keepConf(); return all[name];
+  },
+  share(id) { return this.call(`drive/v3/files/${id}/permissions?fields=id`, this.json({ role: 'reader', type: 'anyone' })); },
+  /* Der ganze Ordner wird nur dann freigegeben, wenn das so eingestellt ist */
+  async album() {
+    if (!prefs.cloud || !cloud.drive || !prefs.qr || !prefs.album || !this.ok()) return '';
+    try { const id = await this.folder(); if (!this.shared.has(id)) { await this.share(id); this.shared.add(id); } return 'https://drive.google.com/drive/folders/' + id; } catch (e) { cloud.error = e.message; cloud.tell(); return ''; }
+  },
+  async send(f, k) {
+    /* Die Kennung steht vor dem Hochladen fest, so entsteht bei einem Abbruch kein doppeltes Foto */
+    if (!f.gid) { if (!this.ids.length) this.ids = (await (await this.call('drive/v3/files/generateIds?count=20&space=drive')).json()).ids; f.gid = this.ids.pop(); await store.run('meta', 'readwrite', s => s.put(f, k)); }
+    const folder = await this.folder(); let r;
+    try { r = await this.call('upload/drive/v3/files?uploadType=resumable&fields=id', { ...this.json({ id: f.gid, name: f.name, parents: [folder] }), headers: { 'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': 'image/jpeg' } }); }
+    catch (e) { if (e.status === 404) { delete cloud.conf.folders[cloud.conf.folder || 'Fotobox']; keepConf(); } throw e; }
+    if (r.status !== 409) { const to = r.headers.get('Location'); if (!to) throw new Error('Drive ohne Ziel'); await this.call(to, { method: 'PUT', body: f.blob }, 120000); }
+    if (!prefs.qr || prefs.album) return '';
+    await this.share(f.gid); return `https://drive.google.com/file/d/${f.gid}/view`;
+  }
+};
+try { gdrive.pass = JSON.parse(localStorage.getItem('gpass')); } catch {}
+cloud.conf.folder ||= 'Fotobox';
+$('bGo').onclick = e => { e.stopPropagation(); gdrive.connect(); };
+
+/* QR-Code zeichnen */
+let qrLib = null;
+async function drawQr(canvas, text) {
+  await (qrLib ??= new Promise((ok, no) => { const x = document.createElement('script'); x.src = 'qr.js'; x.onload = ok; x.onerror = () => { qrLib = null; no(new Error('qr.js fehlt')); }; document.head.append(x); }));
+  const q = qrcode(0, 'L'); q.addData(text); q.make(); const n = q.getModuleCount(), z = 8, g = canvas.getContext('2d'); canvas.width = canvas.height = (n + 8) * z;
+  g.fillStyle = '#fff'; g.fillRect(0, 0, canvas.width, canvas.height); g.fillStyle = '#000';
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) g.fillRect((x + 4) * z, (y + 4) * z, z, z);
+}
 
 /* ---------- Fotobox ---------- */
 const booth = {
@@ -2671,9 +2782,20 @@ const booth = {
   show(state, text = '') {
     this.state = state;
     $('bIdle').hidden = state !== 'idle'; $('bCount').hidden = $('bStop').hidden = state !== 'count'; $('bText').hidden = state !== 'text'; $('bText').textContent = text;
-    $('bShow').hidden = !['photo', 'ask'].includes(state); $('bAgain').hidden = state !== 'photo'; $('bPrint').hidden = state !== 'ask'; $('bUp').hidden = state !== 'idle' || !prefs.cloud; $('bGal').hidden = $('bGear').hidden = state !== 'idle';
+    $('bShow').hidden = !['photo', 'ask'].includes(state); $('bAgain').hidden = state !== 'photo'; $('bPrint').hidden = state !== 'ask'; cloud.tell(); $('bGal').hidden = $('bGear').hidden = state !== 'idle';
   },
-  reset() { this.run++; this.answer?.(0); this.show('idle'); if (this.url) { URL.revokeObjectURL(this.url); this.url = ''; } $('booth').classList.remove('flash'); },
+  /* Ohne Antwort geht es von selbst weiter, damit die Box nicht stehen bleibt */
+  arm(ms) { clearTimeout(this.alarm); this.alarm = setTimeout(() => this.answer?.(0), ms); },
+  async qr(id, on) {
+    const show = async (url, text) => { try { await drawQr($('bQrC'), url); } catch (e) { log('QR:', e.message); return; } if (!on()) return; $('bQrT').textContent = text; $('bQrC').hidden = false; this.arm(40000); };
+    $('bQrC').hidden = true; $('bQrT').textContent = 'QR-Code kommt gleich …';
+    if (prefs.album) { const u = cloud.drive ? await gdrive.album() : cloud.conf.album; if (!on()) return; if (u) show(u, 'Alle Fotos: Code scannen'); else $('bQrT').textContent = 'Gerade kein QR-Code möglich'; return; }
+    const got = url => { if (!on()) return; if (url) show(url, 'Foto aufs Handy: Code scannen'); else { $('bQrT').textContent = 'Foto ist hochgeladen'; this.arm(8000); } };
+    cloud.onlink = (k, url) => { if (k === id) got(url); };
+    cloud.onfail = () => { if (on() && !cloud.links.has(id)) { $('bQrT').textContent = 'Gerade kein Hochladen möglich. Dein Foto ist gesichert.'; this.arm(12000); } };
+    if (cloud.links.has(id)) got(cloud.links.get(id));
+  },
+  reset() { this.run++; this.answer?.(0); clearTimeout(this.alarm); cloud.onlink = cloud.onfail = null; this.show('idle'); if (this.url) { URL.revokeObjectURL(this.url); this.url = ''; } $('booth').classList.remove('flash', 'side', 'both'); },
   async count() { try { const n = (await store.all()).length; $('bGal').textContent = n ? `Galerie (${n})` : 'Galerie'; } catch {} },
   tap() {
     /* Ein Doppeltipp beim Start soll nicht gleich wieder abbrechen */
@@ -2695,12 +2817,14 @@ const booth = {
       const { blob } = await shot; if (!on()) { await keepPhoto(blob); return; }
       $('booth').classList.add('flash');
       this.url = URL.createObjectURL(blob); $('bShow').src = this.url; await $('bShow').decode().catch(() => {});
-      const saved = keepPhoto(blob).then(() => this.count());
-      if (prefs.print) {
-        /* Ohne Antwort geht es nach 25 Sekunden weiter, damit die Box nicht stehen bleibt */
-        this.show('ask');
-        const n = await new Promise(ok => { this.answer = ok; copyButtons('bCopies', ok, true); setTimeout(() => ok(0), 25000); }); this.answer = null;
-        if (on() && n) { this.show('text', 'Druck wird vorbereitet …'); await printPhoto(blob, n); await sleep(1500); }
+      const id = Date.now(), qr = prefs.cloud && prefs.qr; let ask = prefs.print, n = 1;
+      if (qr) this.qr(id, on);
+      const saved = keepPhoto(blob, id).then(() => this.count());
+      if (ask || qr) while (on() && n && (ask || qr)) {
+        $('bAsk').hidden = !ask; $('bQr').hidden = $('bDone').hidden = !qr; $('booth').classList.toggle('side', qr); $('booth').classList.toggle('both', qr && ask); this.show('ask');
+        n = await new Promise(ok => { this.answer = ok; if (ask) copyButtons('bCopies', ok, !qr); this.arm(qr ? 45000 : 25000); }); this.answer = null;
+        if (on() && n) { this.show('text', 'Druck wird vorbereitet …'); await printPhoto(blob, n).catch(e => log('Drucken:', e.message)); await sleep(1500); }
+        ask = false;
       } else { this.show('photo'); await sleep(prefs.show * 1000); }
       await saved;
       if (on()) this.reset();
@@ -2711,7 +2835,7 @@ const booth = {
     }
   }
 };
-$('bAgain').onclick = () => booth.reset();
+$('bAgain').onclick = () => booth.reset(); $('bDone').onclick = e => { e.stopPropagation(); booth.answer?.(0); };
 /* Einstellungen nur mit langem Druck, damit Gäste sie nicht aus Versehen öffnen */
 let holdT = 0;
 $('bGear').onpointerdown = e => { e.currentTarget.classList.add('hold'); holdT = setTimeout(() => { $('bGear').classList.remove('hold'); $('toMode').click(); }, 1200); };
@@ -2732,7 +2856,7 @@ function setCount(n) {
 $('oCount').oninput = e => setCount(e.target.value);
 $('oLess').onclick = () => setCount(prefs.count - 1); $('oMore').onclick = () => setCount(prefs.count + 1);
 let clearAt = 0;
-async function showBoothSettings() {
+async function showBoothSettings(quiet) {
   showMode();
   setCount(prefs.count);
   seg('oShow', 'show', [[4, '4 s'], [8, '8 s'], [15, '15 s']]);
@@ -2741,9 +2865,17 @@ async function showBoothSettings() {
   seg('oSave', 'save', [...(canFolder ? [['folder', 'Ordner']] : []), ['download', 'Downloads'], ['app', 'Nur App']]);
   $('sFolder').hidden = prefs.save !== 'folder';
   seg('oPrint', 'print', [[true, 'An'], [false, 'Aus']]); seg('oMax', 'copies', [1, 2, 3, 4].map(n => [n, n + '×'])); $('pBox').hidden = !prefs.print;
-  seg('oCloud', 'cloud', [[true, 'An'], [false, 'Aus']], () => cloud.pump()); seg('oSize', 'small', [[false, 'Original'], [true, 'Klein']]); $('cBox').hidden = !prefs.cloud;
+  seg('oCloud', 'cloud', [[true, 'An'], [false, 'Aus']], () => cloud.pump()); {
+    const kinds = [['own', 'Eigene Cloud'], ['drive', 'Google Drive']], k = cloud.drive ? 'drive' : 'own';
+    $('oKind').replaceChildren(...kinds.map(([v, t]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.setAttribute('aria-pressed', v === k); b.onclick = () => { cloud.conf.kind = v; cloud.error = cloud.note = ''; cloud.nolink = false; keepConf(); showBoothSettings(); cloud.pump(); }; return b; }));
+    $('cOwn').hidden = k !== 'own'; $('cDrive').hidden = k !== 'drive'; if (k === 'drive' && prefs.cloud) gdrive.load().catch(() => {});
+    if (document.activeElement !== $('cFolder')) $('cFolder').value = cloud.conf.folder;
+    seg('oQr', 'qr', [[true, 'An'], [false, 'Aus']], () => gdrive.album()); seg('oWhat', 'album', [[false, 'Ihr Foto'], [true, 'Alle Fotos']], () => gdrive.album()); $('qWhatRow').hidden = $('qInfo2').hidden = !prefs.qr;
+    $('qInfo2').textContent = prefs.album ? (k === 'own' && !cloud.conf.album ? 'Deine Cloud hat noch keinen Link zum Album mitgeteilt. Tippe auf „Verbindung prüfen“.' : 'Jeder mit dem Link sieht alle Fotos des Abends.') : 'Wer den Code scannt, bekommt nur das gerade gemachte Foto. Der Code erscheint, sobald es hochgeladen ist.';
+  }
+  seg('oSize', 'small', [[false, 'Original'], [true, 'Klein']]); $('cBox').hidden = !prefs.cloud;
   if (document.activeElement !== $('cUrl') && document.activeElement !== $('cKey')) { $('cUrl').value = cloud.conf.url; $('cKey').value = cloud.conf.key; }
-  if (booth.state === 'idle') booth.show('idle'); cloud.note = ''; cloud.tell();
+  if (booth.state === 'idle') booth.show('idle'); if (!quiet) cloud.note = ''; cloud.tell();
   const h = prefs.save === 'folder' ? await store.folder() : null, ready = h && await folderReady(false).catch(() => null);
   $('sFolder').textContent = !h ? 'Ordner wählen' : ready ? 'Anderen Ordner wählen' : 'Zugriff erlauben';
   $('sInfo').textContent = prefs.save === 'download' ? (canFolder ? 'Chrome meldet jeden Download einzeln. Ohne Meldungen geht es mit „Ordner“.' : 'Chrome meldet jeden Download einzeln.') + ' Fragt Chrome beim zweiten Foto, ob mehrere Dateien geladen werden dürfen: zulassen.'
@@ -2787,11 +2919,12 @@ async function openGallery() {
   if (!$('gDlg').open) $('gDlg').showModal();
 }
 function big(f, u) {
-  shown = f; $('gAsk').hidden = true; $('gPrint').hidden = !prefs.print; $('gBig').hidden = !f; $('gGrid').hidden = !!f; if (f) $('gBig').querySelector('img').src = u;
+  shown = f; $('gAsk').hidden = true; $('gPrint').hidden = !prefs.print; $('gQr').hidden = !f?.link; $('gQrBox').hidden = true; $('gBig').hidden = !f; $('gGrid').hidden = !!f; if (f) $('gBig').querySelector('img').src = u;
   $('gShare').hidden = !f || !navigator.canShare?.({ files: [new File([f.view], f.name, { type: 'image/jpeg' })] });
 }
 $('bGal').onclick = $('sGal').onclick = openGallery;
 $('gClose').onclick = () => $('gDlg').close(); $('gBack').onclick = () => big(null);
+$('gQr').onclick = async () => { await drawQr($('gQrC'), shown.link).catch(e => log('QR:', e.message)); $('gQrBox').hidden = false; $('gQrBox').scrollIntoView({ block: 'nearest' }); };
 $('gPrint').onclick = () => { $('gAsk').hidden = false; copyButtons('gCopies', n => { $('gAsk').hidden = true; printPhoto(shown.full ?? shown.view, n).catch(e => log('Drucken:', e.message)); }); $('gAsk').scrollIntoView({ block: 'nearest' }); };
 $('gLoad').onclick = () => offer(shown.full ?? shown.view, shown.name);
 $('gShare').onclick = () => navigator.share({ files: [new File([shown.full ?? shown.view], shown.name, { type: 'image/jpeg' })] }).catch(() => {});
@@ -2804,7 +2937,7 @@ function pullShow(px, text) { $('pull').style.transform = `translateY(${px - 64}
 async function refresh() {
   refreshing = true; pullShow(76, 'Aktualisiere …');
   try {
-    await Promise.all(['./', 'manifest.webmanifest', 'icon.png', 'jsqr.js'].map(f => timeout(fetch(f, { cache: 'reload' }), 8000).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); })));
+    await Promise.all(['./', 'manifest.webmanifest', 'icon.png', 'jsqr.js', 'qr.js'].map(f => timeout(fetch(f, { cache: 'reload' }), 8000).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); })));
     if (cam) await stop('');               // Kamera sauber abmelden, sonst hängt die nächste Verbindung
     location.reload();
   } catch (e) {
