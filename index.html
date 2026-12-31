@@ -807,7 +807,11 @@ class Eos {
     if (!full || full.rc !== OK) throw new UserError('Nicht ausgelöst. Fokus nicht gefunden oder keine Speicherkarte?');
   }
 
-  get recording() { return !!((this.props.get(PROP.Record) ?? 0) & 0xFFFF); }
+  /* 0 = aus, 3 = Filmbetrieb bereit, 4 = nimmt auf. „Bereit“ ist noch keine Aufnahme */
+  get recording() {
+    const v = (this.props.get(PROP.Record) ?? 0) & 0xFFFF; if (v !== this.recRaw) { this.recRaw = v; log('Aufnahme-Status', v); }
+    return v !== 0 && v !== 3;
+  }
 
   /* Manche Gehäuse lassen sich per USB auf Film schalten, andere haben dafür nur den Schalter am Gehäuse */
   async movieMode(on) {
@@ -1942,9 +1946,14 @@ function showHome() {
   $('conn').textContent = running ? 'Verbunden mit ' + cam.info.model : '';
   $('connect').textContent = running ? 'Zum Live-Bild' : 'Verbinden';
 }
+/* Nur im Video-Modus gibt es einen Stopp-Knopf, also nur dort warnen. Ein zweiter Tipp geht immer weiter */
+let leaveAt = 0;
+function holdRec() {
+  if (mode() !== 'video' || !cam?.recording || Date.now() - leaveAt < 4000) { leaveAt = 0; return false; }
+  leaveAt = Date.now(); hint('Die Aufnahme läuft. Stoppe sie zuerst oder tippe noch einmal, um trotzdem weiterzugehen.', 4000); return true;
+}
 function goHome() {
-  if (!cam) return;
-  if (cam.recording) { hint('Stoppe zuerst die Aufnahme.', 2500); return; }
+  if (!cam || holdRec()) return;
   cancelCount(); booth.reset(); levelOff(); hint(''); home = true;
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   $('live').hidden = true; $('start').hidden = false; showMsg(''); showMode(); showHome(); scrollTo(0, 0);
@@ -2429,7 +2438,7 @@ function showMode() {
 }
 function setMode(k) {
   if (k === mode()) return;
-  if (cam?.recording) { $('sDlg').close(); hint('Stoppe zuerst die Aufnahme.', 2500); return; }
+  if (holdRec()) { $('sDlg').close(); return; }
   cancelCount(); $('tBox').hidden = true; $('bTimer').setAttribute('aria-pressed', false);
   booth.reset(); const was = mode(); prefs.mode = k; savePrefs(); showMode(); showPeak(); showLut();
   if (running && home) { if (was === 'video') cam.movieMode(false).catch(e => log('Film aus:', e.message)); }
