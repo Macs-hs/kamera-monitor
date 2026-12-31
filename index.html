@@ -1924,7 +1924,12 @@ async function action(btn, text, done, fn) {
   finally { btn.disabled = false; }
 }
 
-$('connect').onclick = () => running ? goLive() : start();
+/* Die Ordner-Erlaubnis gleich beim Start der Fotobox holen, nicht erst beim ersten Gast. Muss die Kamera noch
+   ausgewählt werden, braucht dafür Chrome den Tipp; dann kommt die Ordnerfrage beim ersten Foto */
+$('connect').onclick = async () => {
+  if (mode() === 'booth' && prefs.save === 'folder' && (running || (await navigator.usb?.getDevices() ?? []).some(d => BRANDS[d.vendorId]))) await folderReady(true).catch(e => log('Ordner:', e.message));
+  running ? goLive() : start();
+};
 let offAt = 0;
 function disconnect() {
   if (cam?.recording && Date.now() - offAt > 3000) { offAt = Date.now(); hint('Die Aufnahme läuft. Zum Stoppen und Trennen noch einmal tippen.', 3000); return; }
