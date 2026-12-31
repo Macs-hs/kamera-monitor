@@ -2582,17 +2582,21 @@ const store = {
   all() { return this.run('fotos', 'readonly', s => s.getAll()); },
   put(f) { return this.run('fotos', 'readwrite', s => s.put(f)); },
   clear() { return this.run('fotos', 'readwrite', s => s.clear()); },
-  folder() { return this.run('meta', 'readonly', s => s.get('ordner')).catch(() => null); },
-  setFolder(h) { return this.run('meta', 'readwrite', s => s.put(h, 'ordner')); }
+  /* Denselben Zugriff behalten: Wird er jedes Mal neu aus der Datenbank geholt, kann Chrome die Erlaubnis vergessen und fragt nach jedem Foto */
+  dir: null,
+  async folder() { return this.dir ??= await this.run('meta', 'readonly', s => s.get('ordner')).catch(() => null); },
+  setFolder(h) { this.dir = h; return this.run('meta', 'readwrite', s => s.put(h, 'ordner')); }
 };
 function offer(blob, name) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 }
+let folderAsked = false;
 async function folderReady(ask) {
   const h = await store.folder(); if (!h) return null;
   let p = await h.queryPermission({ mode: 'readwrite' });
-  if (p === 'prompt' && ask) p = await h.requestPermission({ mode: 'readwrite' }).catch(() => 'denied');
+  if (p === 'prompt') log('Ordner: Erlaubnis fehlt, frage', !!ask);
+  if (p === 'prompt' && ask) folderAsked = true, p = await h.requestPermission({ mode: 'readwrite' }).catch(() => 'denied');
   return p === 'granted' ? h : null;
 }
 /* true = Original ist außerhalb der App angekommen */
@@ -2894,7 +2898,8 @@ const booth = {
     const run = ++this.run, c = cam, on = () => run === this.run && cam === c;
     /* Der Tipp darf Vollbild und Ordnerzugriff freischalten */
     if (!isFull()) document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
-    if (prefs.save === 'folder') folderReady(true).catch(() => {});
+    /* Gäste höchstens einmal fragen. Fehlt die Erlaubnis danach wieder, bleibt das Foto in der App und lässt sich später sichern */
+    if (prefs.save === 'folder' && !folderAsked) folderReady(true).catch(() => {});
     navigator.storage?.persist?.().catch(() => {});
     this.began = Date.now(); hint(''); if (prefs.count) this.show('count');
     for (let n = prefs.count; n > 0; n--) { $('bCount').textContent = n; await sleep(1000); if (!on()) return; }
